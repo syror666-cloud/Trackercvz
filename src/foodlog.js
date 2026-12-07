@@ -72,6 +72,29 @@ function foodlogRoutes({ db, HttpError, readBody, textField, numberField, requir
     clearCalories: db.prepare("UPDATE entries SET calories = NULL, updated_at = datetime('now') WHERE user_id = ? AND date = ?"),
     dropEmpty: db.prepare(`DELETE FROM entries WHERE user_id = ? AND date = ? AND weight IS NULL AND steps IS NULL AND sleep IS NULL
       AND note IS NULL AND calories IS NULL AND calories_ok IS NULL AND training IS NULL`),
+    favorites: db.prepare('SELECT * FROM food_favorites WHERE client_id = ? ORDER BY name COLLATE NOCASE'),
+    favoriteByName: db.prepare('SELECT id FROM food_favorites WHERE client_id = ? AND name = ? AND brand = ?'),
+    countFavorites: db.prepare('SELECT COUNT(*) AS n FROM food_favorites WHERE client_id = ?'),
+    upsertFavorite: db.prepare(`INSERT INTO food_favorites (client_id, name, brand, barcode, food_id, amount, unit, kcal, protein, carbs, fat)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(client_id, name, brand) DO UPDATE SET barcode = excluded.barcode, food_id = excluded.food_id, amount = excluded.amount,
+        unit = excluded.unit, kcal = excluded.kcal, protein = excluded.protein, carbs = excluded.carbs, fat = excluded.fat`),
+    deleteFavorite: db.prepare('DELETE FROM food_favorites WHERE id = ? AND client_id = ?'),
+    savedMeals: db.prepare('SELECT * FROM saved_meals WHERE client_id = ? ORDER BY name COLLATE NOCASE'),
+    savedMeal: db.prepare('SELECT * FROM saved_meals WHERE id = ? AND client_id = ?'),
+    countMeals: db.prepare('SELECT COUNT(*) AS n FROM saved_meals WHERE client_id = ?'),
+    insertMeal: db.prepare('INSERT INTO saved_meals (client_id, name, items) VALUES (?, ?, ?)'),
+    deleteMeal: db.prepare('DELETE FROM saved_meals WHERE id = ? AND client_id = ?'),
+  };
+
+  const favRow = (r) => ({
+    id: r.id, name: r.name, brand: r.brand || null, barcode: r.barcode, foodId: r.food_id, amount: r.amount, unit: r.unit,
+    kcal: r.kcal, protein: r.protein, carbs: r.carbs, fat: r.fat,
+  });
+  const mealRow = (r) => {
+    const items = JSON.parse(r.items);
+    const sum = (k) => Math.round(items.reduce((a, i) => a + (i[k] === null || i[k] === undefined ? 0 : (i.amount * i[k]) / 100), 0));
+    return { id: r.id, name: r.name, items: items.map((i) => ({ name: i.name, brand: i.brand, amount: i.amount, unit: i.unit })), kcal: sum('kcal'), protein: sum('protein'), carbs: sum('carbs'), fat: sum('fat') };
   };
 
   const itemTotal = (r, key) => (r[key] === null ? null : round1((r.amount * r[key]) / 100));
@@ -156,6 +179,29 @@ function foodlogRoutes({ db, HttpError, readBody, textField, numberField, requir
   const amountSpec = { name: 'Menge', min: 1, max: 5000 };
   const per100 = (label, max) => ({ name: `${label} pro 100`, min: 0, max });
 
+  /** The food a request names: from the database (foodId) or typed in / scanned (values per 100 g/ml). */
+  function foodFrom(b) {
+    if (b.foodId !== undefined && b.foodId !== null) {
+      const food = q.food.get(Number(b.foodId));
+      if (!food) throw new HttpError(404, 'Lebensmittel nicht gefunden');
+      return { name: food.name, brand: null, barcode: null, foodId: food.id, unit: food.unit, kcal: food.kcal, protein: food.protein, carbs: food.carbs, fat: food.fat };
+    } else {
+      // scanned or typed in: values per 100 g/ml come from the client (prefilled from the barcode lookup, editable)
+      const name = textField(b.name, { name: 'Name', max: 80 });
+      if (!name) throw new HttpError(400, 'Name fehlt');
+      const kcal = numberField(b.kcal, per100('Kalorien', 1000));
+      if (kcal === undefined || kcal === null) throw new HttpError(400, 'Kalorien fehlen');
+      const barcode = b.barcode === undefined || b.barcode === null || b.barcode === '' ? null : String(b.barcode);
+      if (barcode !== null && !/^\d{8,14}$/.test(barcode)) throw new HttpError(400, 'Ungültiger Barcode');
+      const unit = b.unit === 'ml' ? 'ml' : 'g';
+      const macro = (k, label) => numberField(b[k], per100(label, 100)) ?? null;
+      return {
+        name, brand: textField(b.brand, { name: 'Marke', max: 60 }) ?? null, barcode, foodId: null, unit, kcal,
+        protein: macro('protein', 'Eiweiß'), carbs: macro('carbs', 'Kohlenhydrate'), fat: macro('fat', 'Fett'),
+      };
+    }
+  }
+
   function cachedProduct(r) {
     return r.found
       ? { found: true, barcode: r.barcode, name: r.name, brand: r.brand, kcal: r.kcal, protein: r.protein, carbs: r.carbs, fat: r.fat, unit: r.unit, serving: r.serving }
@@ -190,7 +236,16 @@ function foodlogRoutes({ db, HttpError, readBody, textField, numberField, requir
       const c = targetClient(ctx);
       const date = ctx.url.searchParams.get('date');
       if (!isValidDate(date)) throw new HttpError(400, 'Ungültiges Datum');
-      return dayOf(c.id, date);
+      // the day before, per meal – for "wie gestern"
+      const prevDate = new Date(Date.parse(`${date}T12:00:00Z`) - 864e5).toISOString().slice(0, 10);
+      const prev = {};
+      for (const r of q.day.all(c.id, prevDate)) {
+        const m = (prev[r.meal] ||= { n: 0, kcal: 0 });
+        m.n += 1;
+        m.kcal += (r.amount * r.kcal) / 100;
+      }
+      for (const m of Object.values(prev)) m.kcal = Math.round(m.kcal);
+      return { ...dayOf(c.id, date), prev: { date: prevDate, meals: prev } };
     }],
 
     ['POST', /^\/api\/foodlog$/, async (ctx) => {
@@ -201,26 +256,7 @@ function foodlogRoutes({ db, HttpError, readBody, textField, numberField, requir
       if (!meal) throw new HttpError(400, 'Mahlzeit fehlt');
       const amount = numberField(b.amount, amountSpec);
       if (amount === undefined || amount === null) throw new HttpError(400, 'Menge fehlt');
-      let f;
-      if (b.foodId !== undefined && b.foodId !== null) {
-        const food = q.food.get(Number(b.foodId));
-        if (!food) throw new HttpError(404, 'Lebensmittel nicht gefunden');
-        f = { name: food.name, brand: null, barcode: null, foodId: food.id, unit: food.unit, kcal: food.kcal, protein: food.protein, carbs: food.carbs, fat: food.fat };
-      } else {
-        // scanned or typed in: values per 100 g/ml come from the client (prefilled from the barcode lookup, editable)
-        const name = textField(b.name, { name: 'Name', max: 80 });
-        if (!name) throw new HttpError(400, 'Name fehlt');
-        const kcal = numberField(b.kcal, per100('Kalorien', 1000));
-        if (kcal === undefined || kcal === null) throw new HttpError(400, 'Kalorien fehlen');
-        const barcode = b.barcode === undefined || b.barcode === null || b.barcode === '' ? null : String(b.barcode);
-        if (barcode !== null && !/^\d{8,14}$/.test(barcode)) throw new HttpError(400, 'Ungültiger Barcode');
-        const unit = b.unit === 'ml' ? 'ml' : 'g';
-        const macro = (k, label) => numberField(b[k], per100(label, 100)) ?? null;
-        f = {
-          name, brand: textField(b.brand, { name: 'Marke', max: 60 }) ?? null, barcode, foodId: null, unit, kcal,
-          protein: macro('protein', 'Eiweiß'), carbs: macro('carbs', 'Kohlenhydrate'), fat: macro('fat', 'Fett'),
-        };
-      }
+      const f = foodFrom(b);
       // a product typed in for an unknown barcode is remembered, so the next scan finds it
       if (f.barcode && !(catalog && catalog.lookup(f.barcode))) {
         const known = q.cached.get(f.barcode);
@@ -260,6 +296,108 @@ function foodlogRoutes({ db, HttpError, readBody, textField, numberField, requir
           kcal: r.kcal, protein: r.protein, carbs: r.carbs, fat: r.fat,
         })),
       };
+    }],
+
+    /** Favourites and own meals, for the add sheet. */
+    ['GET', /^\/api\/foodlog\/favorites$/, async (ctx) => {
+      const u = requireClient(ctx);
+      return {
+        favorites: q.favorites.all(u.id).map(favRow),
+        meals: q.savedMeals.all(u.id).map(mealRow),
+      };
+    }],
+
+    /** Mark a food as favourite – from a diary item ({ itemId }) or with its values. Same name + brand updates it. */
+    ['POST', /^\/api\/foodlog\/favorites$/, async (ctx) => {
+      const u = requireClient(ctx);
+      const b = await readBody(ctx.req);
+      let f;
+      if (b.itemId !== undefined) {
+        const r = q.one.get(Number(b.itemId));
+        if (!r || r.client_id !== u.id) throw new HttpError(404, 'Eintrag nicht gefunden');
+        f = { name: r.name, brand: r.brand, barcode: r.barcode, foodId: r.food_id, amount: r.amount, unit: r.unit, kcal: r.kcal, protein: r.protein, carbs: r.carbs, fat: r.fat };
+      } else {
+        f = foodFrom(b);
+        const amount = numberField(b.amount, amountSpec);
+        if (amount === undefined || amount === null) throw new HttpError(400, 'Menge fehlt');
+        f.amount = amount;
+      }
+      if (q.countFavorites.get(u.id).n >= 60 && !q.favoriteByName.get(u.id, f.name, f.brand || '')) {
+        throw new HttpError(400, 'Du hast schon 60 Favoriten. Entferne erst einen.');
+      }
+      q.upsertFavorite.run(u.id, f.name, f.brand || '', f.barcode || null, f.foodId || null, f.amount, f.unit, f.kcal, f.protein ?? null, f.carbs ?? null, f.fat ?? null);
+      return { favorites: q.favorites.all(u.id).map(favRow) };
+    }],
+
+    ['DELETE', /^\/api\/foodlog\/favorites\/(\d+)$/, async (ctx, [, id]) => {
+      const u = requireClient(ctx);
+      q.deleteFavorite.run(Number(id), u.id);
+      return { favorites: q.favorites.all(u.id).map(favRow) };
+    }],
+
+    /** Save what is in one meal of a day as an own meal. */
+    ['POST', /^\/api\/foodlog\/meals$/, async (ctx) => {
+      const u = requireClient(ctx);
+      const b = await readBody(ctx.req);
+      if (!isValidDate(b.date)) throw new HttpError(400, 'Ungültiges Datum');
+      const meal = mealOf(b.meal, null);
+      if (!meal) throw new HttpError(400, 'Mahlzeit fehlt');
+      const name = textField(b.name, { name: 'Name', max: 40 });
+      if (!name) throw new HttpError(400, 'Bitte gib der Mahlzeit einen Namen.');
+      const items = q.day.all(u.id, b.date).filter((r) => r.meal === meal);
+      if (!items.length) throw new HttpError(400, 'In dieser Mahlzeit ist noch nichts eingetragen.');
+      if (q.countMeals.get(u.id).n >= 30) throw new HttpError(400, 'Du hast schon 30 eigene Mahlzeiten. Entferne erst eine.');
+      const data = items.map((r) => ({ name: r.name, brand: r.brand, barcode: r.barcode, foodId: r.food_id, amount: r.amount, unit: r.unit, kcal: r.kcal, protein: r.protein, carbs: r.carbs, fat: r.fat }));
+      q.insertMeal.run(u.id, name, JSON.stringify(data));
+      return { meals: q.savedMeals.all(u.id).map(mealRow) };
+    }],
+
+    ['DELETE', /^\/api\/foodlog\/meals\/(\d+)$/, async (ctx, [, id]) => {
+      const u = requireClient(ctx);
+      q.deleteMeal.run(Number(id), u.id);
+      return { meals: q.savedMeals.all(u.id).map(mealRow) };
+    }],
+
+    /**
+     * Several foods at once into one meal of a day:
+     *  { date, meal, from: { date, meal? } } copies a day (or one meal of it) – "wie gestern";
+     *  { date, meal, savedMealId } adds an own meal.
+     * With from and no meal, every item keeps its meal; otherwise all land in `meal`.
+     */
+    ['POST', /^\/api\/foodlog\/copy$/, async (ctx) => {
+      const u = requireClient(ctx);
+      const b = await readBody(ctx.req);
+      checkDate(b.date);
+      const meal = mealOf(b.meal, null);
+      let items;
+      if (b.savedMealId !== undefined) {
+        const m = q.savedMeal.get(Number(b.savedMealId), u.id);
+        if (!m) throw new HttpError(404, 'Mahlzeit nicht gefunden');
+        if (!meal) throw new HttpError(400, 'Mahlzeit fehlt');
+        items = JSON.parse(m.items).map((i) => ({ ...i, meal }));
+      } else if (b.from && isValidDate(b.from.date)) {
+        if (b.from.date === b.date && !meal) throw new HttpError(400, 'Das ist derselbe Tag');
+        const fromMeal = mealOf(b.from.meal, null);
+        items = q.day.all(u.id, b.from.date)
+          .filter((r) => !fromMeal || r.meal === fromMeal)
+          .map((r) => ({ name: r.name, brand: r.brand, barcode: r.barcode, foodId: r.food_id, amount: r.amount, unit: r.unit, kcal: r.kcal, protein: r.protein, carbs: r.carbs, fat: r.fat, meal: meal || r.meal }));
+      } else {
+        throw new HttpError(400, 'Was soll übernommen werden?');
+      }
+      if (!items.length) throw new HttpError(400, 'Da ist nichts zum Übernehmen.');
+      db.exec('BEGIN');
+      try {
+        for (const i of items.slice(0, 60)) {
+          q.insert.run(u.id, b.date, i.meal, i.name, i.brand ?? null, i.barcode ?? null, i.foodId && q.food.get(i.foodId) ? i.foodId : null,
+            i.amount, i.unit || 'g', i.kcal, i.protein ?? null, i.carbs ?? null, i.fat ?? null);
+        }
+        db.exec('COMMIT');
+      } catch (err) {
+        db.exec('ROLLBACK');
+        throw err;
+      }
+      const revoked = syncCalories(u.id, b.date);
+      return { added: Math.min(items.length, 60), day: dayOf(u.id, b.date), revoked };
     }],
 
     ['GET', /^\/api\/barcode\/(\d{8,14})$/, async (ctx, [, code]) => {

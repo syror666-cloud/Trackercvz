@@ -45,6 +45,8 @@ function privacyRoutes({ db, HttpError, readBody, textField, requireUser, notifi
         WHERE v.user_id = ? ORDER BY v.date`, id),
       personalBests: all('SELECT * FROM prs WHERE user_id = ? ORDER BY date', id),
       foodDiary: all('SELECT * FROM food_log WHERE client_id = ? ORDER BY date, id', id),
+      foodFavorites: all('SELECT name, brand, barcode, amount, unit, kcal, protein, carbs, fat, created_at FROM food_favorites WHERE client_id = ? ORDER BY id', id),
+      savedMeals: all('SELECT name, items, created_at FROM saved_meals WHERE client_id = ? ORDER BY id', id),
       nutritionPlan: meals,
       nutritionPlanRequest: one('SELECT * FROM nutrition_requests WHERE client_id = ?', id),
       swapRequests: all('SELECT * FROM swap_requests WHERE client_id = ? ORDER BY id', id),

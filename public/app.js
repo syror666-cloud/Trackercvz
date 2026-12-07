@@ -223,6 +223,13 @@
       for (const e of exercises) if (e.sets.length) last[exKey(e.name)] = { date: body.date, sets: e.sets };
       const data = { ...c, last, recent: [{ id: `local-${Date.now()}`, date: body.date, dayId: body.dayId, dayName: body.dayName, sets: all.length }].concat(c.recent || []) };
       await cachePut('/api/training', data);
+      // like the server: logged weights make the day a training day unless it was already answered
+      const ec = (await cacheGet('/api/entries'))?.data;
+      if (ec && all.length && !ec.entries.some((e) => e.date === body.date && e.training !== null && e.training !== undefined)) {
+        const old = ec.entries.find((e) => e.date === body.date) || { date: body.date, weight: null, steps: null, sleep: null, note: null, caloriesOk: null, calories: null };
+        const entries = ec.entries.filter((e) => e.date !== body.date).concat([{ ...old, training: true }]).sort((a, b) => (a.date < b.date ? -1 : 1));
+        await cachePut('/api/entries', { ...ec, entries });
+      }
       return {
         ...data,
         summary: {
@@ -498,6 +505,19 @@
   // EVERY UPDATE: add a new entry at the TOP with a new id. People who missed several updates see all
   // of them (newest first); once dismissed it does not come back on any device.
   const CHANGELOG = [
+    {
+      id: '2026-12-food-comfort', date: 'Dezember 2026',
+      client: [
+        ['⭐', 'Favoriten', 'Tipp beim Eintragen oder beim Bearbeiten auf „☆ Als Favorit merken“. Deine Favoriten stehen beim Hinzufügen ganz oben, mit deiner üblichen Menge.'],
+        ['🍽️', 'Eigene Mahlzeiten', 'Unter jeder Mahlzeit im Tagebuch: „Als Mahlzeit speichern“. Danach trägst du z. B. dein Standard-Frühstück mit einem Tipp komplett ein.'],
+        ['↺', 'Wie gestern', 'Ist eine Mahlzeit noch leer, übernimmst du sie mit einem Tipp vom Vortag – oder gleich den ganzen Tag.'],
+        ['🏋️', 'Trainingstag automatisch', 'Hast du an einem Tag Gewichte im Training eingetragen und die Frage „Training?“ noch offen gelassen, steht dort jetzt automatisch „Ja“. Ein bewusstes „Nein“ bleibt.'],
+      ],
+      coach: [
+        ['⭐', 'Schneller eintragen für Klienten', 'Klienten haben jetzt Favoriten, eigene Mahlzeiten und „Wie gestern“ im Ernährungstagebuch. Das spart Tipparbeit für alle, die nicht nach Plan essen.'],
+        ['🏋️', 'Trainingstag automatisch', 'Ein gespeichertes Training mit Gewichten setzt beim Klienten „Training: Ja“, wenn der Tag noch offen war. Ein bewusstes „Nein“ des Klienten bleibt.'],
+      ],
+    },
     {
       id: '2026-12-cleanup-nav', date: 'Dezember 2026',
       client: [
@@ -5199,6 +5219,24 @@
 
   /** Search, scan or type in a food and add it to a meal of a day (diary and the ＋ button share this). */
   function createFoodAdder(ctx) {
+    // favourites and own meals of the client, loaded with the add sheet
+    let favs = [];
+    let meals = [];
+    const favKey = (f) => `${f.name}|${f.brand || ''}`;
+    const favOf = (f) => favs.find((x) => favKey(x) === favKey(f));
+    const loadFavs = () => api('GET', '/api/foodlog/favorites').then((r) => { favs = r.favorites; meals = r.meals; }).catch(() => {});
+
+    /** An own meal: all its foods at once into the chosen meal. */
+    async function addSavedMeal(meal, m) {
+      try {
+        const r = await api('POST', '/api/foodlog/copy', { date: ctx.getDate(), meal, savedMealId: m.id });
+        if (dialog.open) dialog.close();
+        ctx.onSaved(r);
+        savedHud('Eingetragen', `${m.name} · ${num(m.kcal)} kcal · ${DIARY_MEALS.find(([k]) => k === meal)[1]}`);
+      } catch (err) {
+        toast(err.message, true);
+      }
+    }
     async function scanAndAdd(meal) {
       const code = await scanBarcode();
       if (!code) return;
@@ -5260,7 +5298,7 @@
       const input = dialog.querySelector('input[name=q]');
       const list = dialog.querySelector('.add-food-list');
       let recent = [];
-      const [foods] = await Promise.all([loadFoods(), api('GET', '/api/foodlog/recent').then((r) => { recent = r.recent; }).catch(() => {})]);
+      const [foods] = await Promise.all([loadFoods(), api('GET', '/api/foodlog/recent').then((r) => { recent = r.recent; }).catch(() => {}), loadFavs()]);
       let shown = [];
       let brands = [];
       let brandTimer = null;
@@ -5286,8 +5324,11 @@
         if (!keepBrands) searchBrands();
         const term = input.value.trim().toLowerCase();
         if (!term) {
-          shown = recent.map((r) => ({ ...r, recent: true }));
-          if (!shown.length) shown = foods.slice(0, 0);
+          shown = [
+            ...meals.map((m) => ({ ...m, savedMeal: true })),
+            ...favs.map((f) => ({ ...f, fav: true, recent: true })),
+            ...recent.filter((r) => !favOf(r)).map((r) => ({ ...r, recent: true })),
+          ];
         } else {
           shown = foods
             .filter((f) => f.name.toLowerCase().includes(term) || (f.category || '').toLowerCase().includes(term))
@@ -5304,20 +5345,45 @@
             (shown.length ? '' : '<li class="muted small" data-none>Nichts gefunden. Scann die Packung oder trag es selbst ein.</li>');
           return;
         }
-        list.innerHTML = (!term && shown.length ? '<li class="list-label muted small" aria-hidden="true">Zuletzt gegessen</li>' : '') +
-          (shown.map((f, i) => `<li role="option" tabindex="0" data-i="${i}"><span><span class="item-name">${esc(f.name)}</span>${f.brand ? ` <span class="muted small">${esc(f.brand)}</span>` : ''}
-            <span class="muted small di-sub">${num(f.kcal)} kcal/100 ${f.unit} ${macroInline(f)}</span></span>${f.recent ? `<span class="muted small">${esc(fmtAmount(f.amount, f.unit))}</span>` : ''}</li>`).join('') ||
+        const kindOf = (f) => (f.savedMeal ? 'meal' : f.fav ? 'fav' : 'recent');
+        const LABELS = { meal: 'Meine Mahlzeiten', fav: 'Favoriten', recent: 'Zuletzt gegessen' };
+        list.innerHTML = (shown.map((f, i) => {
+          const head = !term && (i === 0 || kindOf(shown[i - 1]) !== kindOf(f)) ? `<li class="list-label muted small" aria-hidden="true">${LABELS[kindOf(f)]}</li>` : '';
+          if (f.savedMeal) {
+            return `${head}<li role="option" tabindex="0" data-i="${i}" class="saved-meal-row"><span><span class="item-name">${esc(f.name)}</span>
+              <span class="muted small di-sub">${esc(f.items.map((x) => x.name).join(', '))}</span></span>
+              <span class="row-end"><span class="muted small">${num(f.kcal)} kcal</span><button type="button" class="icon-btn fav-del" data-del-meal="${f.id}" aria-label="${esc(f.name)} löschen">✕</button></span></li>`;
+          }
+          return `${head}<li role="option" tabindex="0" data-i="${i}"><span><span class="item-name">${f.fav ? '<span class="fav-star" aria-label="Favorit">★</span> ' : ''}${esc(f.name)}</span>${f.brand ? ` <span class="muted small">${esc(f.brand)}</span>` : ''}
+            <span class="muted small di-sub">${num(f.kcal)} kcal/100 ${f.unit} ${macroInline(f)}</span></span>${f.recent ? `<span class="row-end"><span class="muted small">${esc(fmtAmount(f.amount, f.unit))}</span>${f.fav ? `<button type="button" class="icon-btn fav-del" data-del-fav="${f.id}" aria-label="${esc(f.name)} aus den Favoriten nehmen">✕</button>` : ''}</span>` : ''}</li>`;
+        }).join('') ||
           `<li class="muted small" data-none>${term ? 'Nichts gefunden. Scann die Packung oder trag es selbst ein.' : 'Tipp los, z. B. „Skyr“ oder „Barebells“ – oder scann einen Barcode.'}</li>`);
       };
       input.addEventListener('input', () => show());
       const choose = (li) => {
         if (!li || li.dataset.i === undefined) return;
         const f = shown[Number(li.dataset.i)];
+        if (f.savedMeal) return addSavedMeal(meal, f);
         openAmount(meal, f.recent
           ? { ...f, source: f.foodId ? 'db' : 'custom', id: f.foodId, suggested: f.amount }
           : f.branded ? { ...f, source: 'barcode' } : { ...f, source: 'db' });
       };
-      list.addEventListener('click', (e) => choose(e.target.closest('li')));
+      list.addEventListener('click', async (e) => {
+        const delFav = e.target.closest('[data-del-fav]');
+        const delMeal = e.target.closest('[data-del-meal]');
+        if (delFav || delMeal) {
+          e.stopPropagation();
+          try {
+            if (delFav) favs = (await api('DELETE', `/api/foodlog/favorites/${delFav.dataset.delFav}`)).favorites;
+            else meals = (await api('DELETE', `/api/foodlog/meals/${delMeal.dataset.delMeal}`)).meals;
+            show(true);
+          } catch (err) {
+            toast(err.message, true);
+          }
+          return;
+        }
+        choose(e.target.closest('li'));
+      });
       list.addEventListener('keydown', (e) => e.key === 'Enter' && choose(e.target.closest('li')));
       dialog.querySelector('[data-scan-here]').addEventListener('click', () => {
         dialog.close();
@@ -5345,6 +5411,7 @@
             `<button type="button" class="btn-ghost btn-sm chip" data-chip="${a}">${i === 0 && servingAmount ? `1 Portion (${esc(fmtAmount(a, f.unit))})` : esc(fmtAmount(a, f.unit))}</button>`).join('')}</div></div>
         <div class="field"><label for="fa-meal">Mahlzeit</label><select id="fa-meal" name="meal">${DIARY_MEALS.map(([k, n]) => `<option value="${k}" ${k === meal ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
         <div class="amount-preview" aria-live="polite"></div>
+        <p class="small"><button type="button" class="link-btn fav-toggle" data-fav aria-pressed="${Boolean(favOf(f))}">${favOf(f) ? '★ Favorit' : '☆ Als Favorit merken'}</button></p>
         <div class="dialog-actions"><button type="button" class="btn-secondary" data-close>Abbrechen</button><button type="submit" class="btn-primary">Zu ${esc(mealName)} hinzufügen</button></div>`,
       async (form) => {
         const amount = parseNum(form.amount.value);
@@ -5367,6 +5434,26 @@
       };
       form.amount.addEventListener('input', upd);
       mealSel.addEventListener('change', upd);
+      const favBtn = form.querySelector('[data-fav]');
+      favBtn.addEventListener('click', async () => {
+        try {
+          const cur = favOf(f);
+          if (cur) favs = (await api('DELETE', `/api/foodlog/favorites/${cur.id}`)).favorites;
+          else {
+            const amount = parseNum(form.amount.value);
+            const body = { amount: amount && amount > 0 ? amount : 100 };
+            if (f.source === 'db') body.foodId = f.id;
+            else Object.assign(body, { name: f.name, brand: f.brand, barcode: f.barcode, unit: f.unit, kcal: f.kcal, protein: f.protein, carbs: f.carbs, fat: f.fat });
+            favs = (await api('POST', '/api/foodlog/favorites', body)).favorites;
+            haptic('light');
+          }
+          const on = Boolean(favOf(f));
+          favBtn.setAttribute('aria-pressed', String(on));
+          favBtn.textContent = on ? '★ Favorit' : '☆ Als Favorit merken';
+        } catch (err) {
+          toast(err.message, true);
+        }
+      });
       form.querySelectorAll('[data-chip]').forEach((b) => b.addEventListener('click', () => {
         form.amount.value = String(b.dataset.chip).replace('.', ',');
         upd();
@@ -5408,7 +5495,7 @@
       });
     }
 
-    return { openAddFood, scanAndAdd };
+    return { openAddFood, scanAndAdd, loadFavs, favOf: (f) => favOf(f), setFavs: (x) => { favs = x; } };
   }
 
   /** Meal that fits the time of day – the default for the ＋ button. */
@@ -5464,6 +5551,9 @@
       const C = 2 * Math.PI * R;
       const isToday = date === todayStr();
       const label = isToday ? 'Heute' : date === addDays(todayStr(), -1) ? 'Gestern' : fmtDate(date, { weekday: 'long', day: 'numeric', month: 'long' });
+      const prevMeals = (day.prev && day.prev.meals) || {};
+      const prevWord = isToday ? 'Wie gestern' : 'Wie am Vortag';
+      const prevAll = Object.values(prevMeals).reduce((a, m) => ({ n: a.n + m.n, kcal: a.kcal + m.kcal }), { n: 0, kcal: 0 });
       const meals = DIARY_MEALS.map(([key, name]) => {
         const items = day.items.filter((i) => i.meal === key);
         const kcal = items.reduce((a, i) => a + i.kcal, 0);
@@ -5476,7 +5566,9 @@
               <span class="di-kcal">${num(i.kcal)}<small> kcal</small></span>
             </${readOnly ? 'div' : 'button'}></li>`).join('')}</ul>` : `<p class="muted small diary-empty">${readOnly ? 'Nichts eingetragen.' : 'Noch nichts eingetragen.'}</p>`}
           ${readOnly ? '' : `<div class="row diary-add"><button type="button" class="btn-secondary btn-sm" data-add="${key}">+ Lebensmittel</button>
-            <button type="button" class="btn-ghost btn-sm" data-scan="${key}"><span aria-hidden="true">▥</span> Scannen</button></div>`}
+            <button type="button" class="btn-ghost btn-sm" data-scan="${key}"><span aria-hidden="true">▥</span> Scannen</button>
+            ${!items.length && prevMeals[key] ? `<button type="button" class="btn-ghost btn-sm" data-copy-meal="${key}"><span aria-hidden="true">↺</span> ${prevWord} <span class="muted">· ${num(prevMeals[key].kcal)} kcal</span></button>` : ''}
+            ${items.length && !items.some((i) => i.pending) ? `<button type="button" class="btn-ghost btn-sm" data-save-meal="${key}">☆ Als Mahlzeit speichern</button>` : ''}</div>`}
         </section>`;
       }).join('');
       root.innerHTML = `
@@ -5498,20 +5590,54 @@
               ${macroBars(t, tg)}
             </div>
           </section>
-          <div class="stack diary-meals">${meals}</div>
+          <div class="stack diary-meals">${!readOnly && !day.items.length && prevAll.n ? `<button type="button" class="card copy-day" data-copy-day>
+            <span aria-hidden="true">↺</span><span><strong>${isToday ? 'Ganzen Tag wie gestern' : 'Ganzen Tag wie am Vortag'}</strong>
+            <span class="muted small">${prevAll.n} Lebensmittel · ${num(prevAll.kcal)} kcal übernehmen</span></span></button>` : ''}${meals}</div>
         </div>
         ${readOnly ? '' : '<p class="muted small diary-note">Die Kalorien des Tages landen automatisch im Dashboard. Produktdaten beim Scannen: Open Food Facts.</p>'}`;
       root.querySelectorAll('[data-day]').forEach((b) => b.addEventListener('click', () => load(addDays(date, Number(b.dataset.day)))));
       if (readOnly) return;
       root.querySelectorAll('[data-add]').forEach((b) => b.addEventListener('click', () => openAddFood(b.dataset.add)));
       root.querySelectorAll('[data-scan]').forEach((b) => b.addEventListener('click', () => scanAndAdd(b.dataset.scan)));
+      const copy = async (btn, body, what) => {
+        btn.disabled = true;
+        try {
+          const r = await api('POST', '/api/foodlog/copy', { date, from: { date: day.prev.date, ...body }, ...(body.meal ? { meal: body.meal } : {}) });
+          afterChange(r);
+          savedHud('Übernommen', `${r.added} Lebensmittel · ${what}`);
+        } catch (err) {
+          btn.disabled = false;
+          toast(err.message, true);
+        }
+      };
+      root.querySelectorAll('[data-copy-meal]').forEach((b) => b.addEventListener('click', () =>
+        copy(b, { meal: b.dataset.copyMeal }, DIARY_MEALS.find(([k]) => k === b.dataset.copyMeal)[1])));
+      const cd = root.querySelector('[data-copy-day]');
+      if (cd) cd.addEventListener('click', () => copy(cd, {}, 'ganzer Tag'));
+      root.querySelectorAll('[data-save-meal]').forEach((b) => b.addEventListener('click', () => {
+        const key = b.dataset.saveMeal;
+        const mealName = DIARY_MEALS.find(([k]) => k === key)[1];
+        const items = day.items.filter((i) => i.meal === key);
+        openDialog(`
+          <h2>Als Mahlzeit speichern</h2>
+          <p class="muted small" style="margin-top:-6px">${esc(items.map((i) => `${fmtAmount(i.amount, i.unit)} ${i.name}`).join(', '))} · ${num(items.reduce((a, i) => a + i.kcal, 0))} kcal</p>
+          <div class="field"><label for="sm-name">Name</label><input id="sm-name" name="name" maxlength="40" required value="${esc(key === 'snack' ? 'Meine Snacks' : `Mein ${mealName}`)}"></div>
+          <p class="muted small">Du findest sie dann beim Hinzufügen unter „Meine Mahlzeiten“ und trägst alles mit einem Tipp ein.</p>
+          <div class="dialog-actions"><button type="button" class="btn-secondary" data-close>Abbrechen</button><button type="submit" class="btn-primary">Speichern</button></div>`,
+        async (form) => {
+          if (!form.name.value.trim()) throw new Error('Bitte gib der Mahlzeit einen Namen.');
+          await api('POST', '/api/foodlog/meals', { date, meal: key, name: form.name.value.trim() });
+          savedHud('Gespeichert', form.name.value.trim());
+        });
+        dialog.querySelector('input[name=name]').select();
+      }));
       root.querySelectorAll('[data-item]').forEach((b) => b.addEventListener('click', () => {
         if (String(b.dataset.item).startsWith('local-')) return toast('Wird gespeichert, sobald du wieder Netz hast – danach kannst du es ändern.');
         openEditItem(day.items.find((i) => i.id === Number(b.dataset.item)));
       }));
     }
 
-    const { openAddFood, scanAndAdd } = createFoodAdder({ getDate: () => date, onSaved: (r) => afterChange(r) });
+    const { openAddFood, scanAndAdd, loadFavs, favOf, setFavs } = createFoodAdder({ getDate: () => date, onSaved: (r) => afterChange(r) });
     if (!readOnly) {
       const onQuick = (e) => {
         if (root.isConnected && date === todayStr() && e.detail && e.detail.day) afterChange(e.detail);
@@ -5528,12 +5654,30 @@
           <div class="field"><label for="fe-amount">Menge</label><div class="input-unit"><input id="fe-amount" name="amount" inputmode="decimal" value="${String(i.amount).replace('.', ',')}"><span>${esc(i.unit)}</span></div></div>
           <div class="field"><label for="fe-meal">Mahlzeit</label><select id="fe-meal" name="meal">${DIARY_MEALS.map(([k, n]) => `<option value="${k}" ${k === i.meal ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
         </div>
+        <p class="small"><button type="button" class="link-btn fav-toggle" data-fav aria-pressed="false">☆ Als Favorit merken</button></p>
         <div class="dialog-actions"><button type="button" class="btn-ghost danger-text" data-del style="margin-right:auto">Löschen</button>
           <button type="button" class="btn-secondary" data-close>Abbrechen</button><button type="submit" class="btn-primary">Speichern</button></div>`,
       async (form) => {
         const amount = parseNum(form.amount.value);
         if (!amount || Number.isNaN(amount)) throw new Error('Bitte eine Menge angeben.');
         afterChange(await api('PATCH', `/api/foodlog/${i.id}`, { amount, meal: form.meal.value }));
+      });
+      const favBtn = dialog.querySelector('[data-fav]');
+      const paint = () => {
+        const on = Boolean(favOf(i));
+        favBtn.setAttribute('aria-pressed', String(on));
+        favBtn.textContent = on ? '★ Favorit' : '☆ Als Favorit merken';
+      };
+      loadFavs().then(() => favBtn.isConnected && paint());
+      favBtn.addEventListener('click', async () => {
+        try {
+          const cur = favOf(i);
+          setFavs(cur ? (await api('DELETE', `/api/foodlog/favorites/${cur.id}`)).favorites : (await api('POST', '/api/foodlog/favorites', { itemId: i.id })).favorites);
+          if (!cur) haptic('light');
+          paint();
+        } catch (err) {
+          toast(err.message, true);
+        }
       });
       dialog.querySelector('[data-del]').addEventListener('click', async () => {
         try {

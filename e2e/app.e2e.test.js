@@ -98,6 +98,44 @@ test('client: food diary – search a food and add it', { skip }, async () => {
   assert.deepEqual(errors, []);
 });
 
+test('client: food diary – whole day like yesterday, favourite star, own meal in one tap', { skip }, async () => {
+  const maxId = db.prepare("SELECT id FROM users WHERE username = 'max'").get().id;
+  const d = new Date(Date.now() - 864e5);
+  const yesterday = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const today = new Date();
+  const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  db.prepare('DELETE FROM food_log WHERE client_id = ? AND date IN (?, ?)').run(maxId, yesterday, todayStr);
+  const ins = db.prepare("INSERT INTO food_log (client_id, date, meal, name, amount, unit, kcal, protein, carbs, fat) VALUES (?, ?, ?, ?, ?, 'g', ?, ?, ?, ?)");
+  ins.run(maxId, yesterday, 'mittag', 'Reis gekocht', 200, 130, 2.7, 28, 0.3);
+  ins.run(maxId, yesterday, 'snack', 'Skyr natur', 250, 63, 11, 4, 0.2);
+  const { page, errors } = await loginAs('max', 'maxpass123');
+  await page.goto(`${base}/#/nutrition/diary`);
+  await page.click('[data-copy-day]');
+  await page.waitForSelector('.diary-meal[data-meal="snack"] .diary-item');
+  assert.match(await page.locator('.diary-meal[data-meal="mittag"]').innerText(), /Reis gekocht/);
+  // star Skyr as a favourite
+  await page.click('.diary-meal[data-meal="snack"] .diary-item');
+  await page.click('dialog [data-fav]');
+  await page.waitForSelector('dialog [data-fav][aria-pressed="true"]');
+  await page.click('dialog [data-close]');
+  // save lunch as an own meal
+  await page.click('[data-save-meal="mittag"]');
+  await page.fill('dialog input[name=name]', 'Reis-Teller');
+  await page.click('dialog button[type=submit]');
+  await page.waitForTimeout(400);
+  // the add sheet offers both; the own meal goes into dinner with one tap
+  await page.click('[data-add="abend"]');
+  await page.waitForSelector('dialog .saved-meal-row');
+  const sheet = await page.locator('dialog .add-food-list').innerText();
+  assert.match(sheet, /Meine Mahlzeiten/);
+  assert.match(sheet, /Favoriten/);
+  await page.click('dialog .saved-meal-row');
+  await page.waitForSelector('.diary-meal[data-meal="abend"] .diary-item');
+  assert.match(await page.locator('.diary-meal[data-meal="abend"]').innerText(), /Reis gekocht/);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM food_log WHERE client_id = ? AND date = ?').get(maxId, todayStr).n, 3);
+  assert.deepEqual(errors, []);
+});
+
 test('client: ＋ in the tab bar – search a food, pick the meal, calories on the dashboard', { skip }, async () => {
   const { page, errors } = await loginAs('max', 'maxpass123', { width: 390, height: 844 });
   await page.waitForSelector('#kcal-card:not([hidden])');

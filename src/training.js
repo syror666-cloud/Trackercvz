@@ -21,6 +21,8 @@ function trainingRoutes({ db, notifier, HttpError, readBody, textField, numberFi
     insertWorkout: db.prepare('INSERT INTO workouts (client_id, date, day_id, day_name) VALUES (?, ?, ?, ?)'),
     renameWorkout: db.prepare('UPDATE workouts SET day_name = ? WHERE id = ?'),
     deleteWorkout: db.prepare('DELETE FROM workouts WHERE id = ?'),
+    markTrainingDay: db.prepare(`INSERT INTO entries (user_id, date, training, updated_at) VALUES (?, ?, 1, datetime('now'))
+      ON CONFLICT (user_id, date) DO UPDATE SET training = 1, updated_at = excluded.updated_at WHERE entries.training IS NULL`),
     clearSets: db.prepare('DELETE FROM workout_sets WHERE workout_id = ? AND exercise_key = ?'),
     insertSet: db.prepare(
       'INSERT INTO workout_sets (workout_id, exercise_key, exercise_name, set_no, weight, reps) VALUES (?, ?, ?, ?, ?, ?)'
@@ -210,6 +212,8 @@ function trainingRoutes({ db, notifier, HttpError, readBody, textField, numberFi
         }
         if (durationMin !== null) db.prepare('UPDATE workouts SET duration_min = ? WHERE id = ?').run(durationMin, id);
         if (!q.countSets.get(id).n) q.deleteWorkout.run(id);
+        // weights logged: the day counts as a training day, unless the client already said otherwise
+        else q.markTrainingDay.run(client.id, date);
         db.exec('COMMIT');
       } catch (err) {
         db.exec('ROLLBACK');

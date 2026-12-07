@@ -1415,6 +1415,10 @@ function createApp({ db, publicDir, secureCookies = false, trustProxy = false, n
       const existing = q.entry.get(u.id, date) || {};
       const merged = {};
       for (const k of Object.keys(incoming)) merged[k] = incoming[k] !== undefined ? incoming[k] : existing[k] ?? null;
+      // left open while weights were logged that day: it is a training day (an explicit "Nein" stays)
+      if (merged.training === null && db.prepare(
+        'SELECT 1 FROM workouts w JOIN workout_sets s ON s.workout_id = w.id WHERE w.client_id = ? AND w.date = ? LIMIT 1'
+      ).get(u.id, date)) merged.training = 1;
       if (Object.values(merged).every((v) => v === null)) {
         q.deleteEntry.run(u.id, date);
         return { entry: null, revoked: u.role === 'client' ? shop.reconcileFor(u.id) : [] };

@@ -3044,3 +3044,21 @@ html.design-club .login-legal a { text-decoration-color: var(--sand); }
 html.design-club[data-theme="dark"] .login-card { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09), 0 30px 70px -30px rgba(0, 0, 0, 0.6); }
 
 .nav[hidden] { display: none !important; }
+
+/* ---- favourites, own meals, "wie gestern" ---- */
+.add-food-list .row-end { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.add-food-list .fav-del { width: 30px; height: 30px; min-width: 30px; font-size: 0.8rem; color: var(--muted); opacity: 0.7; }
+.add-food-list .fav-del:hover { opacity: 1; color: var(--text); }
+.fav-star { color: var(--accent); }
+html.design-club .fav-star { color: var(--sand); }
+.saved-meal-row .di-sub { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.fav-toggle[aria-pressed="true"] { text-decoration: none; font-weight: 600; }
+.diary-add { flex-wrap: wrap; }
+.copy-day {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; cursor: pointer;
+  border: 1px dashed var(--border); background: transparent; color: var(--text); font: inherit;
+}
+.copy-day > span:first-child { font-size: 1.4rem; color: var(--accent); }
+html.design-club .copy-day > span:first-child { color: var(--sand); }
+.copy-day > span:last-child { display: flex; flex-direction: column; gap: 2px; }
+.copy-day:hover { border-style: solid; }

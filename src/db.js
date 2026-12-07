@@ -292,6 +292,33 @@ CREATE TABLE IF NOT EXISTS food_log (
 );
 CREATE INDEX IF NOT EXISTS food_log_day ON food_log (client_id, date);
 
+-- Favourite foods of a client (one tap in the add sheet), with the usual amount.
+CREATE TABLE IF NOT EXISTS food_favorites (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  client_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name        TEXT NOT NULL,
+  brand       TEXT NOT NULL DEFAULT '',
+  barcode     TEXT,
+  food_id     INTEGER REFERENCES foods(id) ON DELETE SET NULL,
+  amount      REAL NOT NULL,
+  unit        TEXT NOT NULL DEFAULT 'g',
+  kcal        REAL NOT NULL,
+  protein     REAL,
+  carbs       REAL,
+  fat         REAL,
+  created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  UNIQUE (client_id, name, brand)
+);
+
+-- A client's own meals: several foods saved together under a name ("Mein Frühstück").
+CREATE TABLE IF NOT EXISTS saved_meals (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  client_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name        TEXT NOT NULL,
+  items       TEXT NOT NULL,
+  created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
+
 -- Products looked up by barcode (Open Food Facts), cached so a code is only fetched once.
 CREATE TABLE IF NOT EXISTS barcode_products (
   barcode     TEXT PRIMARY KEY,

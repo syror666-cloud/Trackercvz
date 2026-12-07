@@ -917,6 +917,37 @@ Die Abstimmung ist beendet und aus den Einstellungen verschwunden. Die Auswahl z
 Wunschbox geschlossen|Wish box closed|Buzón de deseos cerrado|Casella dei desideri chiusa
 Klienten können keine neuen Wünsche mehr senden. Offene Wünsche siehst du weiter in deiner Übersicht und kannst sie abhaken.|Clients can no longer send new wishes. You still see open wishes in your overview and can tick them off.|Los clientes ya no pueden enviar nuevos deseos. Sigues viendo los deseos abiertos en tu resumen y puedes marcarlos.|I clienti non possono più inviare nuovi desideri. Continui a vedere i desideri aperti nella tua panoramica e puoi spuntarli.
 Auf iPhones blieb die schwebende Leiste beim Scrollen teils mitten auf dem Bildschirm hängen. Sie sitzt jetzt auf Handys außerhalb der Kopfzeile und bleibt unten.|On iPhones the floating bar sometimes got stuck mid-screen while scrolling. On phones it now sits outside the header and stays at the bottom.|En los iPhone la barra flotante a veces se quedaba en medio de la pantalla al desplazarse. En móviles ahora está fuera de la cabecera y se queda abajo.|Su iPhone la barra fluttuante a volte restava a metà schermo durante lo scorrimento. Sui telefoni ora sta fuori dall'intestazione e resta in basso.
+Meine Mahlzeiten|My meals|Mis comidas|I miei pasti
+Favoriten|Favourites|Favoritos|Preferiti
+Favorit|Favourite|Favorito|Preferito
+★ Favorit|★ Favourite|★ Favorito|★ Preferito
+☆ Als Favorit merken|☆ Save as favourite|☆ Guardar como favorito|☆ Salva come preferito
+☆ Als Mahlzeit speichern|☆ Save as meal|☆ Guardar como comida|☆ Salva come pasto
+Als Mahlzeit speichern|Save as meal|Guardar como comida|Salva come pasto
+Du findest sie dann beim Hinzufügen unter „Meine Mahlzeiten“ und trägst alles mit einem Tipp ein.|You'll find it under “My meals” when adding food and can log everything with one tap.|La encontrarás en «Mis comidas» al añadir y lo registras todo con un toque.|La trovi in «I miei pasti» quando aggiungi e registri tutto con un tocco.
+Bitte gib der Mahlzeit einen Namen.|Please give the meal a name.|Ponle un nombre a la comida.|Dai un nome al pasto.
+Wie gestern|Same as yesterday|Como ayer|Come ieri
+Wie am Vortag|Same as the day before|Como el día anterior|Come il giorno prima
+Ganzen Tag wie gestern|Whole day like yesterday|Todo el día como ayer|Tutto il giorno come ieri
+Ganzen Tag wie am Vortag|Whole day like the day before|Todo el día como el día anterior|Tutto il giorno come il giorno prima
+Übernommen|Copied|Copiado|Copiato
+ganzer Tag|whole day|todo el día|tutto il giorno
+Du hast schon 60 Favoriten. Entferne erst einen.|You already have 60 favourites. Remove one first.|Ya tienes 60 favoritos. Quita uno primero.|Hai già 60 preferiti. Rimuovine prima uno.
+Du hast schon 30 eigene Mahlzeiten. Entferne erst eine.|You already have 30 own meals. Remove one first.|Ya tienes 30 comidas propias. Quita una primero.|Hai già 30 pasti tuoi. Rimuovine prima uno.
+In dieser Mahlzeit ist noch nichts eingetragen.|Nothing has been logged in this meal yet.|Aún no hay nada registrado en esta comida.|In questo pasto non c'è ancora niente.
+Da ist nichts zum Übernehmen.|There's nothing to copy.|No hay nada que copiar.|Non c'è niente da copiare.
+Mahlzeit nicht gefunden|Meal not found|Comida no encontrada|Pasto non trovato
+Das ist derselbe Tag|That's the same day|Es el mismo día|È lo stesso giorno
+Was soll übernommen werden?|What should be copied?|¿Qué se debe copiar?|Cosa va copiato?
+Tipp beim Eintragen oder beim Bearbeiten auf „☆ Als Favorit merken“. Deine Favoriten stehen beim Hinzufügen ganz oben, mit deiner üblichen Menge.|Tap “☆ Save as favourite” when logging or editing. Your favourites appear at the top when adding food, with your usual amount.|Toca «☆ Guardar como favorito» al registrar o editar. Tus favoritos aparecen arriba al añadir, con tu cantidad habitual.|Tocca «☆ Salva come preferito» quando registri o modifichi. I tuoi preferiti compaiono in alto quando aggiungi, con la tua quantità abituale.
+Eigene Mahlzeiten|Own meals|Comidas propias|Pasti tuoi
+Unter jeder Mahlzeit im Tagebuch: „Als Mahlzeit speichern“. Danach trägst du z. B. dein Standard-Frühstück mit einem Tipp komplett ein.|Under every meal in the diary: “Save as meal”. Then you log e.g. your usual breakfast completely with one tap.|Debajo de cada comida del diario: «Guardar como comida». Después registras, p. ej., tu desayuno habitual completo con un toque.|Sotto ogni pasto del diario: «Salva come pasto». Poi registri ad es. la tua colazione abituale con un tocco.
+Ist eine Mahlzeit noch leer, übernimmst du sie mit einem Tipp vom Vortag – oder gleich den ganzen Tag.|If a meal is still empty, copy it from the day before with one tap – or the whole day.|Si una comida aún está vacía, cópiala del día anterior con un toque, o el día entero.|Se un pasto è ancora vuoto, copialo dal giorno prima con un tocco, o l'intera giornata.
+Trainingstag automatisch|Training day automatically|Día de entrenamiento automático|Giorno di allenamento automatico
+Hast du an einem Tag Gewichte im Training eingetragen und die Frage „Training?“ noch offen gelassen, steht dort jetzt automatisch „Ja“. Ein bewusstes „Nein“ bleibt.|If you logged weights in a workout and left the “Training?” question open, it now says “Yes” automatically. A deliberate “No” stays.|Si registraste pesos en un entrenamiento y dejaste abierta la pregunta «¿Entrenamiento?», ahora pone «Sí» automáticamente. Un «No» consciente se mantiene.|Se hai registrato pesi in un allenamento e lasciato aperta la domanda «Allenamento?», ora c'è «Sì» automaticamente. Un «No» consapevole resta.
+Schneller eintragen für Klienten|Faster logging for clients|Registro más rápido para clientes|Registrazione più veloce per i clienti
+Klienten haben jetzt Favoriten, eigene Mahlzeiten und „Wie gestern“ im Ernährungstagebuch. Das spart Tipparbeit für alle, die nicht nach Plan essen.|Clients now have favourites, own meals and “Same as yesterday” in the food diary. That saves typing for everyone who doesn't eat by the plan.|Los clientes ahora tienen favoritos, comidas propias y «Como ayer» en el diario. Ahorra escribir a quienes no comen según el plan.|I clienti ora hanno preferiti, pasti propri e «Come ieri» nel diario. Risparmia digitazione a chi non mangia secondo il piano.
+Ein gespeichertes Training mit Gewichten setzt beim Klienten „Training: Ja“, wenn der Tag noch offen war. Ein bewusstes „Nein“ des Klienten bleibt.|A saved workout with weights sets “Training: yes” for the client if the day was still open. A deliberate “No” from the client stays.|Un entrenamiento guardado con pesos marca «Entrenamiento: sí» si el día seguía abierto. Un «No» consciente del cliente se mantiene.|Un allenamento salvato con pesi imposta «Allenamento: sì» se la giornata era ancora aperta. Un «No» consapevole del cliente resta.
 heute|today|hoy|oggi
 gestern|yesterday|ayer|ieri
 noch nie|never|nunca|mai
@@ -1019,6 +1050,8 @@ noch nie|never|nunca|mai
     [/^✓ Du hast für „(.+)“ gestimmt$/, W(0, (m) => `✓ You voted for “${m[1]}”`, (m) => `✓ Votaste por «${m[1]}»`, (m) => `✓ Hai votato per «${m[1]}»`)],
     [/^Für „(.+)“ stimmen$/, W(0, (m) => `Vote for “${m[1]}”`, (m) => `Votar por «${m[1]}»`, (m) => `Vota per «${m[1]}»`)],
     [/^(\d+) von (\d+) haben abgestimmt$/, W(0, (m) => `${m[1]} of ${m[2]} have voted`, (m) => `${m[1]} de ${m[2]} han votado`, (m) => `${m[1]} di ${m[2]} hanno votato`)],
+    [/^(\d+) Lebensmittel · (.+) kcal übernehmen$/, W(0, (m) => `Copy ${m[1]} foods · ${m[2]} kcal`, (m) => `Copiar ${m[1]} alimentos · ${m[2]} kcal`, (m) => `Copia ${m[1]} alimenti · ${m[2]} kcal`)],
+    [/^(\d+) Lebensmittel · (.+)$/, W(0, (m) => `${m[1]} foods · ${m[2]}`, (m) => `${m[1]} alimentos · ${m[2]}`, (m) => `${m[1]} alimenti · ${m[2]}`)],
     [/^Noch (\d+) Token$/, W(0, (m) => `${m[1]} more tokens`, (m) => `Faltan ${m[1]} tokens`, (m) => `Ancora ${m[1]} token`)],
     [/^(\d+) Token verdient$/, W(0, (m) => `${m[1]} tokens earned`, (m) => `${m[1]} tokens ganados`, (m) => `${m[1]} token guadagnati`)],
     [/^\(je (\d) Token\)$/, W(0, (m) => `(${m[1]} token${m[1] === '1' ? '' : 's'} each)`, (m) => `(${m[1]} token${m[1] === '1' ? '' : 's'} c/u)`, (m) => `(${m[1]} token l'una)`)],
