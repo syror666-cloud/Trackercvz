@@ -349,7 +349,7 @@ test('offline: the app opens without a connection, entries wait in the outbox an
   assert.deepEqual(errors, []);
 });
 
-test('design: announcement, switch to the classic look, vote; the coach sees the result', { skip }, async () => {
+test('design: no vote anymore, tab bar stays at the bottom, the look is switched under Darstellung', { skip }, async () => {
   createUser(db, { username: 'lena', displayName: 'Lena Lauf', password: 'lenapass123', role: 'client' });
   db.prepare("UPDATE users SET onboarded_at = '2026-01-01T00:00:00Z' WHERE username = 'lena'").run();
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -357,36 +357,42 @@ test('design: announcement, switch to the classic look, vote; the coach sees the
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(base);
+  // on the login screen the tab bar is not shown
+  assert.ok(!(await page.locator('#nav').isVisible()));
   await page.fill('input[name=username]', 'lena');
   await page.fill('input[name=password]', 'lenapass123');
   await page.click('#login-form button[type=submit]');
   await page.waitForSelector('#app:not([data-loading="1"])');
-  // the new look is on from the start; the announcement leads to the vote
-  for (let i = 0; i < 4 && !(await page.locator('dialog.design-intro').count()); i++) {
-    await page.waitForTimeout(500);
-    const close = page.locator('[data-wn-ok], .tour [data-skip], [data-thanks-later]');
-    if (await close.count()) await close.first().click();
-  }
+  await dismissOverlays(page);
   assert.ok(await page.evaluate(() => document.documentElement.classList.contains('design-club')));
-  await page.click('[data-design-go]');
-  await page.waitForSelector('#design-card [data-design="classic"]');
-  assert.match(page.url(), /#\/settings/);
-  await page.click('#design-card [data-design="classic"]');
+  assert.equal(await page.locator('dialog.design-intro, #design-card, .feedback-form').count(), 0);
+  // on phones the tab bar lives outside the sticky header and hugs the bottom, also after scrolling
+  const navAtBottom = () => page.evaluate(() => {
+    const n = document.getElementById('nav');
+    const r = n.getBoundingClientRect();
+    return { inBody: n.parentNode === document.body, gap: Math.round(innerHeight - r.bottom) };
+  });
+  let pos = await navAtBottom();
+  assert.ok(pos.inBody && pos.gap >= 0 && pos.gap < 60, JSON.stringify(pos));
+  await page.mouse.wheel(0, 1500);
+  await page.waitForTimeout(300);
+  pos = await navAtBottom();
+  assert.ok(pos.gap >= 0 && pos.gap < 60, JSON.stringify(pos));
+  // switch to the classic look in the Darstellung card; it survives a reload
+  await page.goto(base + '/#/settings');
+  await page.click('[data-pref="design"][data-val="classic"]');
   await page.waitForFunction(() => !document.documentElement.classList.contains('design-club'));
-  await page.fill('#dv-comment', 'Mir gefällt das alte Blau besser');
-  await page.click('#design-card [data-vote]');
-  await page.waitForSelector('#design-card .dv-voted');
-  // after a reload the classic look and the vote are still there, the announcement does not return
+  await page.waitForTimeout(400);
   await page.reload();
-  await page.waitForSelector('#design-card .dv-voted');
-  assert.equal(await page.locator('dialog.design-intro').count(), 0);
+  await page.waitForSelector('#app:not([data-loading="1"])');
   assert.ok(!(await page.evaluate(() => document.documentElement.classList.contains('design-club'))));
+  // on a wide screen the tab bar goes back into the header
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.waitForFunction(() => document.getElementById('nav').parentNode.id === 'topbar');
   await ctx.close();
   const coach = await loginAs('coach', 'coachpass123');
-  await coach.page.waitForSelector('.design-votes');
-  const text = await coach.page.locator('.design-votes').innerText();
-  assert.match(text, /Bisheriges Design vorn/);
-  assert.match(text, /alte Blau/);
+  await coach.page.waitForSelector('#app:not([data-loading="1"])');
+  assert.equal(await coach.page.locator('.design-votes').count(), 0);
   assert.deepEqual(errors, []);
   assert.deepEqual(coach.errors, []);
 });

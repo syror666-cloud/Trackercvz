@@ -301,7 +301,6 @@ const publicUser = (u) => ({
   deletionRequestedAt: u.deletion_requested_at || null,
   archivedAt: u.archived_at || null, archiveUntil: u.archive_until || null,
   showThanks: u.role === 'client' && !u.thanks_seen_at && Boolean(u.onboarded_at),
-  showDesignIntro: !u.design_intro_at && (u.role === 'coach' || Boolean(u.onboarded_at)),
   memberSince: u.created_at || null,
   twoFactor: Boolean(u.totp_enabled_at),
 });

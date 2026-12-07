@@ -10,6 +10,23 @@
   let unreadTimer = null;
   const onCleanup = (fn) => cleanups.push(fn);
 
+  // iOS (esp. as a home-screen app) sometimes leaves a position:fixed bar
+  // stuck mid-screen when it sits inside a sticky header. On phones the tab
+  // bar therefore lives directly in <body>; on wider screens it goes back
+  // into the header. Its visibility follows the header.
+  (function placeNav() {
+    const brand = topbar.querySelector('.brand');
+    const mq = window.matchMedia('(max-width: 720px)');
+    const place = () => {
+      if (mq.matches) { if (nav.parentNode !== document.body) document.body.appendChild(nav); }
+      else if (nav.parentNode !== topbar) brand.after(nav);
+      nav.hidden = topbar.hidden;
+    };
+    new MutationObserver(() => { nav.hidden = topbar.hidden; }).observe(topbar, { attributes: true, attributeFilter: ['hidden'] });
+    if (mq.addEventListener) mq.addEventListener('change', place); else mq.addListener(place);
+    place();
+  })();
+
   // ---------- helpers ----------
   const esc = (s) =>
     String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -482,6 +499,18 @@
   // of them (newest first); once dismissed it does not come back on any device.
   const CHANGELOG = [
     {
+      id: '2026-12-cleanup-nav', date: 'Dezember 2026',
+      client: [
+        ['🗳️', 'Abstimmung beendet', 'Danke fürs Abstimmen! Die Abstimmung ist beendet, das neue Design bleibt. Wer lieber das bisherige mag, stellt es unter Einstellungen › Darstellung um.'],
+        ['📱', 'Navigationsleiste bleibt unten', 'Die Leiste unten blieb auf dem iPhone beim Scrollen manchmal mitten auf dem Bildschirm hängen. Sie sitzt jetzt fest am unteren Rand.'],
+      ],
+      coach: [
+        ['🗳️', 'Design jetzt unter Darstellung', 'Die Abstimmung ist beendet und aus den Einstellungen verschwunden. Die Auswahl zwischen neuem und bisherigem Design gibt es weiter als Zeile in der Darstellung.'],
+        ['💡', 'Wunschbox geschlossen', 'Klienten können keine neuen Wünsche mehr senden. Offene Wünsche siehst du weiter in deiner Übersicht und kannst sie abhaken.'],
+        ['📱', 'Navigationsleiste bleibt unten', 'Auf iPhones blieb die schwebende Leiste beim Scrollen teils mitten auf dem Bildschirm hängen. Sie sitzt jetzt auf Handys außerhalb der Kopfzeile und bleibt unten.'],
+      ],
+    },
+    {
       id: '2026-11-login-club', date: 'November 2026',
       client: [
         ['🌙', 'Anmeldung im neuen Look', 'Auch der Anmeldebildschirm und der App-Start sind jetzt in Navy und Studio-Beige.'],
@@ -882,10 +911,6 @@
     }
     // a brand-new client gets the welcome tour instead of release notes from before their time
     if (me.role === 'client' && !me.onboarded) return startTour();
-    // once: thank the member and ask for wishes – before the release notes
-    if (me.role === 'client' && me.showThanks) await showThanks();
-    // once: the new design and the vote – whoever goes to vote sees the release notes next time
-    if (me.showDesignIntro && await showDesignIntro()) return;
     if (me.seenRelease === RELEASE) return;
     // everything since the last update this person saw (unknown / none: the last three updates)
     const seenAt = CHANGELOG.findIndex((r) => r.id === me.seenRelease);
@@ -1262,14 +1287,7 @@
         <section class="card" id="twofa-card"></section>
         ${me.role === 'coach' ? '<section class="card" id="prefs-card"></section>' : ''}
       </div>`);
-    if (me.role === 'coach') {
-      const host = document.createElement('section');
-      host.className = 'card design-card';
-      host.id = 'design-card';
-      app.querySelector('.tabs').after(host);
-      mountDesignCard(host);
-      mountPrefsCard(document.getElementById('prefs-card'));
-    }
+    if (me.role === 'coach') mountPrefsCard(document.getElementById('prefs-card'));
     mountEmailCard(document.getElementById('email-card'));
     mountTwoFactorCard(document.getElementById('twofa-card'));
     const pv = document.getElementById('profile-vitrine');
@@ -3130,14 +3148,12 @@
   async function renderClientSettings(sub) {
     setView(`
       <div class="page-head"><div>${eyebrow('Konto')}<h1>Einstellungen</h1></div></div>
-      <section class="card design-card" id="design-card"></section>
       <div class="settings-grid">
         <section class="card" id="google-card"></section>
         <section class="card" id="push-card"><p class="muted">Lade…</p></section>
         <section class="card" id="prefs-card"></section>
         <section class="card" id="data-card"></section>
       </div>`);
-    mountDesignCard(document.getElementById('design-card'));
     mountDataCard(document.getElementById('data-card'));
     mountGoogleCard(document.getElementById('google-card'));
     // back from Google: show the result once, then clean up the address
@@ -3409,7 +3425,6 @@
       </div>
       ${me.twoFactor ? '' : `<a class="card tfa-nudge" id="tfa-nudge" href="#/account"><span aria-hidden="true">🔐</span><span><strong>Schütze dein Coach-Konto mit Zwei-Faktor-Anmeldung</strong><span class="muted small">Dein Konto ist der Schlüssel zu allen Klientendaten. Mit Authy &amp; Co. in 2 Minuten eingerichtet.</span></span><span class="att-chev" aria-hidden="true">›</span></a>`}
       <div id="feedback-card"></div>
-      <div id="design-votes"></div>
       ${clients.length ? '<div id="attention"></div>' : ''}
       ${clients.length ? coachDashboard(clients, queue, weightAutomation) : ''}
       ${clients.length ? `<div class="client-list">${cards}</div>` : archived.length ? '<div class="card empty-state"><p>Alle Klienten sind gerade pausiert.</p></div>' : `<div class="card empty-state">
@@ -3458,7 +3473,6 @@
     mountInvites(document.getElementById('invites-card'));
     mountAttention(document.getElementById('attention'));
     mountFeedbackCard(document.getElementById('feedback-card'));
-    mountDesignVotes(document.getElementById('design-votes'));
     app.querySelectorAll('[data-unarchive]').forEach((b) => b.addEventListener('click', (e) => {
       e.preventDefault();
       unarchiveClient(Number(b.dataset.unarchive), b, () => renderCoachHome());
@@ -4940,99 +4954,8 @@
     app.querySelector('[data-diary-quick]').addEventListener('click', () => quickAddFood());
   }
 
-  // ---- Thank-you screen with a wish box (once per member), feedback from "Mehr", to-dos for the coach ----
-  function feedbackForm(placeholder) {
-    return `<div class="field thanks-field"><label for="fb-body">Deine Wünsche & Ideen <span class="muted">(optional)</span></label>
-      <textarea id="fb-body" name="body" maxlength="2000" rows="4" placeholder="${esc(placeholder)}"></textarea>
-      <div class="hint">Geht direkt an deinen Coach. Jede Idee wird gelesen.</div></div>`;
-  }
-
-  /** Shown once: thanks for using the app so much, the member's own numbers, and a box for wishes. */
-  async function showThanks() {
-    let stats = null;
-    try {
-      stats = await api('GET', '/api/thanks');
-    } catch { /* without numbers then */ }
-    const first = esc(me.displayName.split(' ')[0]);
-    const m = stats && stats.mine;
-    const c = stats && stats.community;
-    const tile = (v, l) => `<div><strong>${esc(num(v))}</strong><span>${esc(l)}</span></div>`;
-    return new Promise((resolve) => {
-      const dlg = document.createElement('dialog');
-      dlg.className = 'thanks-dialog';
-      dlg.setAttribute('aria-labelledby', 'thanks-title');
-      dlg.innerHTML = `<form method="dialog" novalidate>
-        <div class="thanks-hero" aria-hidden="true"><span>💙</span></div>
-        <h2 id="thanks-title">Danke, ${first}!</h2>
-        <p class="thanks-lead">Ihr nutzt StayOnTrack richtig fleißig – das freut uns riesig. Jeder Eintrag, jedes Training und jede Nachricht hilft, dass das Coaching für dich wirklich funktioniert.</p>
-        ${m && (m.days || m.workouts) ? `<div class="thanks-tiles">${tile(m.days, m.days === 1 ? 'Tag eingetragen' : 'Tage eingetragen')}${tile(m.workouts, m.workouts === 1 ? 'Training' : 'Trainings')}${m.foods ? tile(m.foods, 'Lebensmittel') : ''}</div>` : ''}
-        ${c && c.members > 1 ? `<p class="small muted thanks-community">Zusammen mit allen ${num(c.members)} Mitgliedern: ${num(c.days)} Tage eingetragen und ${num(c.workouts)} Trainings 🎉</p>` : ''}
-        <p class="thanks-ask"><strong>Was wünschst du dir?</strong> Neue Funktionen, etwas, das nervt, eine Idee fürs Coaching – schreib's uns.</p>
-        ${feedbackForm('z. B. „Eine Wasser-Erinnerung wäre super“ oder „Der Scanner findet mein Müsli nicht“')}
-        <p class="error" hidden></p>
-        <div class="thanks-actions">
-          <button type="button" class="btn-ghost" data-thanks-later>Ohne Wunsch weiter</button>
-          <button type="submit" class="btn-primary">Absenden</button>
-        </div>
-      </form>`;
-      document.body.appendChild(dlg);
-      const form = dlg.querySelector('form');
-      const errEl = form.querySelector('.error');
-      let closed = false;
-      const finish = () => {
-        if (closed) return;
-        closed = true;
-        me.showThanks = false;
-        dlg.close();
-        dlg.remove();
-        resolve();
-      };
-      form.querySelector('[data-thanks-later]').addEventListener('click', () => {
-        api('POST', '/api/thanks/seen').catch(() => {});
-        finish();
-      });
-      dlg.addEventListener('cancel', (e) => {
-        e.preventDefault();
-        api('POST', '/api/thanks/seen').catch(() => {});
-        finish();
-      });
-      form.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const body = form.body.value.trim();
-        if (!body) {
-          api('POST', '/api/thanks/seen').catch(() => {});
-          return finish();
-        }
-        const btn = form.querySelector('[type=submit]');
-        btn.disabled = true;
-        try {
-          await api('POST', '/api/feedback', { body });
-          finish();
-          savedHud('Danke! 💙', 'Dein Wunsch ist bei deinem Coach');
-        } catch (err) {
-          errEl.textContent = err.message;
-          errEl.hidden = false;
-          btn.disabled = false;
-        }
-      });
-      dlg.showModal();
-    });
-  }
-
-  /** "Mehr" → wish or idea, any time. */
-  function openFeedbackDialog() {
-    openDialog(`<h2>💡 Wunsch oder Idee</h2>
-      <p class="muted small" style="margin-top:-8px">Was fehlt dir, was nervt, was wäre cool? Dein Coach bekommt es als Aufgabe.</p>
-      ${feedbackForm('Schreib einfach drauflos …')}
-      <div class="dialog-actions"><button type="button" class="btn-secondary" data-close>Abbrechen</button><button type="submit" class="btn-primary">Absenden</button></div>`,
-    async (f) => {
-      if (!f.body.value.trim()) throw new Error('Bitte schreib kurz deinen Wunsch oder deine Idee.');
-      await api('POST', '/api/feedback', { body: f.body.value });
-      savedHud('Danke! 💙', 'Dein Wunsch ist bei deinem Coach');
-    });
-  }
-
-  /** Coach home: wishes and ideas from the members, as to-dos. */
+  // ---- Wishes & ideas: collection is closed; the coach still sees and ticks off the open ones ----
+  /** Coach home: open wishes from the members, as to-dos (hidden once all are done). */
   async function mountFeedbackCard(root) {
     if (!root) return;
     let data;
@@ -5041,14 +4964,12 @@
     } catch {
       return;
     }
-    let showDone = false;
     const draw = () => {
-      if (!data.items.length) {
+      const open = data.items.filter((i) => !i.doneAt);
+      if (!open.length) {
         root.innerHTML = '';
         return;
       }
-      const open = data.items.filter((i) => !i.doneAt);
-      const done = data.items.filter((i) => i.doneAt);
       const when = (iso) => new Date(iso).toLocaleDateString(LOC(), { day: 'numeric', month: 'short' });
       const item = (i) => `<li class="fb-item ${i.doneAt ? 'done' : ''}">
         <button type="button" class="fb-check" data-fb-done="${i.id}" aria-pressed="${Boolean(i.doneAt)}" aria-label="${i.doneAt ? 'Wieder offen' : 'Erledigt'}">✓</button>
@@ -5057,10 +4978,8 @@
           ${i.doneAt ? '' : `<a class="small" href="#/messages/${i.clientId}">Antworten →</a>`}</div>
       </li>`;
       root.innerHTML = `<section class="card feedback-card">
-        <div class="row-between"><h2>💡 Wünsche & Ideen</h2><span class="badge ${open.length ? 'warn' : 'good'}">${open.length ? `${open.length} offen` : 'alles erledigt'}</span></div>
-        ${open.length ? `<ul class="fb-list">${open.map(item).join('')}</ul>` : '<p class="muted small">Alles abgehakt – stark.</p>'}
-        ${done.length ? `<button type="button" class="link-btn small" data-fb-toggle>${showDone ? 'Erledigte ausblenden' : `Erledigte anzeigen (${done.length})`}</button>
-          ${showDone ? `<ul class="fb-list">${done.map(item).join('')}</ul>` : ''}` : ''}
+        <div class="row-between"><h2>💡 Wünsche & Ideen</h2><span class="badge warn">${open.length} offen</span></div>
+        <ul class="fb-list">${open.map(item).join('')}</ul>
       </section>`;
       root.querySelectorAll('[data-fb-done]').forEach((b) => b.addEventListener('click', async () => {
         const it = data.items.find((x) => x.id === Number(b.dataset.fbDone));
@@ -5073,11 +4992,6 @@
           toast(err.message, true);
         }
       }));
-      const tg = root.querySelector('[data-fb-toggle]');
-      if (tg) tg.addEventListener('click', () => {
-        showDone = !showDone;
-        draw();
-      });
     };
     draw();
   }
@@ -5257,7 +5171,7 @@
         <button type="button" class="more-row" data-more-recap><span class="more-icon" aria-hidden="true">🎬</span><span class="more-text"><strong>Monatsrückblick</strong><span class="muted small">Dein Monat als Story</span></span><span class="att-chev" aria-hidden="true">›</span></button>
       </div>
       <div class="card more-list">
-        <button type="button" class="more-row" data-more-feedback><span class="more-icon" aria-hidden="true">💡</span><span class="more-text"><strong>Wunsch oder Idee senden</strong><span class="muted small">Was fehlt dir, was wäre cool?</span></span><span class="att-chev" aria-hidden="true">›</span></button>
+
       </div>
       <div class="card more-list">
         ${row('#/account/fame', '🏆', 'Hall of Fame', 'Medaillen und Kühlschrank')}
@@ -5268,7 +5182,6 @@
         ${row('#/settings', '⚙️', 'Einstellungen', 'Mitteilungen, Google Health, Darstellung, Daten')}
       </div>`);
     refreshUnread();
-    app.querySelector('[data-more-feedback]').addEventListener('click', () => openFeedbackDialog());
     app.querySelector('[data-more-recap]').addEventListener('click', async () => {
       try {
         const { months } = await api('GET', '/api/recap/months');
@@ -8370,12 +8283,7 @@
     return mountMedals(root, opts);
   }
 
-  // ---------- new design ("club": navy + studio beige) next to the existing one, and a vote on which stays ----------
-  const DESIGNS = [
-    ['classic', 'Bisheriges Design', 'Soft Blue, Navy und Coral'],
-    ['club', 'Neues Design', 'Navy, Studio-Beige und Haptik'],
-  ];
-  const designName = (k) => (k === 'classic' ? 'Bisheriges Design' : 'Neues Design');
+  // ---------- design: "club" (navy + studio beige, the standard) or the classic look, per person ----------
   const isClub = () => document.documentElement.classList.contains('design-club');
 
   /** New design: the coach's latest message (last 7 days) as a beige card on the dashboard. */
@@ -8393,132 +8301,6 @@
       <span class="cn-body"><small><span>Dein Coach</span> · ${esc(when)}</small><span class="cn-text">${esc(note.body)}</span></span>
     </a>`;
   }
-  const designPreview = (k) => `<span class="dv-preview dv-${k}" aria-hidden="true"><i></i><i></i><i></i><b></b></span>`;
-
-  /** Pick a look (applies at once). Clients also vote, with an optional comment. */
-  async function mountDesignCard(root) {
-    const client = me.role === 'client';
-    let vote = null;
-    if (client) {
-      try { vote = (await api('GET', '/api/design-vote')).vote; } catch { /* draw without */ }
-    }
-    let comment = vote ? vote.comment : '';
-    function draw() {
-      const cur = me.prefs && me.prefs.design === 'classic' ? 'classic' : 'club';
-      root.innerHTML = `
-        ${eyebrow(client ? 'Abstimmung' : 'Neues Design')}
-        <h2 style="margin-bottom:6px">${client ? 'Welches Design soll bleiben?' : 'Design wählen'}</h2>
-        <p class="muted small" style="margin-top:0">${client
-          ? 'Tipp auf ein Design, um es sofort anzusehen. Dann stimm ab – deine Stimme kannst du jederzeit ändern.'
-          : 'Deine Klienten stimmen gerade ab. Das Ergebnis siehst du in deiner Übersicht.'}</p>
-        <div class="dv-options" role="radiogroup" aria-label="Design">
-          ${DESIGNS.map(([k, l, d]) => `<button type="button" role="radio" class="dv-option" aria-checked="${cur === k}" data-design="${k}">
-            ${designPreview(k)}<span class="dv-text"><strong>${l}</strong><span class="muted small">${d}</span></span>
-            ${vote && vote.choice === k ? '<span class="dv-voted">Deine Stimme</span>' : ''}</button>`).join('')}
-        </div>
-        ${client ? `<div class="field" style="margin-top:14px"><label for="dv-comment">Was gefällt dir, was fehlt? <span class="muted">(optional)</span></label>
-          <textarea id="dv-comment" maxlength="500" rows="2" placeholder="z. B. „Das Beige ist super, aber die Schrift dürfte größer sein“">${esc(comment)}</textarea></div>
-          <div class="row-between dv-actions">
-            <span class="small ${vote ? '' : 'muted'}">${vote ? `✓ Du hast für „${designName(vote.choice)}“ gestimmt` : 'Noch nicht abgestimmt'}</span>
-            <button type="button" class="btn-primary" data-vote>${vote && vote.choice === cur ? 'Stimme aktualisieren' : `Für „${designName(cur)}“ stimmen`}</button>
-          </div>` : ''}`;
-      root.querySelectorAll('[data-design]').forEach((b) => b.addEventListener('click', async () => {
-        const design = b.dataset.design;
-        if (design === cur) return;
-        const prev = me.prefs;
-        const ta = root.querySelector('#dv-comment');
-        if (ta) comment = ta.value;
-        me.prefs = { ...prev, design };
-        applyPrefs(me.prefs);
-        haptic('tap');
-        draw();
-        try {
-          me.prefs = (await api('PATCH', '/api/me/prefs', { design })).prefs;
-        } catch (err) {
-          me.prefs = prev;
-          applyPrefs(prev);
-          draw();
-          toast(err.message, true);
-        }
-      }));
-      const vb = root.querySelector('[data-vote]');
-      if (vb) vb.addEventListener('click', async () => {
-        vb.disabled = true;
-        comment = root.querySelector('#dv-comment').value;
-        try {
-          vote = (await api('PUT', '/api/design-vote', { choice: cur, comment })).vote;
-          savedHud('Danke für deine Stimme!', designName(cur));
-          draw();
-        } catch (err) {
-          toast(err.message, true);
-          vb.disabled = false;
-        }
-      });
-    }
-    draw();
-  }
-
-  /** Coach overview: how the vote stands, with the comments. */
-  async function mountDesignVotes(root) {
-    if (!root) return;
-    let d;
-    try { d = await api('GET', '/api/design-votes'); } catch { return; }
-    const total = d.club + d.classic;
-    const pct = (n) => (total ? Math.round((n / total) * 100) : 0);
-    const comments = d.items.filter((i) => i.comment);
-    root.innerHTML = `<section class="card design-votes">
-      <div class="row-between"><div>${eyebrow('Design-Abstimmung')}<h2>${total ? `${d.club > d.classic ? 'Neues Design vorn' : d.club < d.classic ? 'Bisheriges Design vorn' : 'Gleichstand'}` : 'Noch keine Stimmen'}</h2></div>
-        <span class="muted small">${total} von ${d.members} haben abgestimmt</span></div>
-      <div class="dv-bar" role="img" aria-label="Neues Design ${d.club}, bisheriges Design ${d.classic}">
-        <span class="dv-bar-club" style="width:${total ? pct(d.club) : 50}%"></span><span class="dv-bar-classic" style="width:${total ? pct(d.classic) : 50}%"></span>
-      </div>
-      <div class="row-between small dv-legend"><span><i class="dv-dot dv-dot-club"></i>Neues Design · <strong>${d.club}</strong> (${pct(d.club)} %)</span><span><i class="dv-dot dv-dot-classic"></i>Bisheriges Design · <strong>${d.classic}</strong> (${pct(d.classic)} %)</span></div>
-      ${comments.length ? `<details class="dv-comments"${comments.length <= 3 ? ' open' : ''}><summary>${comments.length} ${comments.length === 1 ? 'Kommentar' : 'Kommentare'}</summary><ul>
-        ${comments.slice(0, 30).map((c) => `<li><span class="dv-dot dv-dot-${c.choice}" aria-hidden="true"></span><div><strong>${esc(c.displayName)}</strong> <span class="muted small">${esc(designName(c.choice))}</span><p>${esc(c.comment)}</p></div></li>`).join('')}
-      </ul></details>` : ''}
-    </section>`;
-  }
-
-  /** Big one-time announcement: the new look is live, please vote in the settings. */
-  function showDesignIntro() {
-    const client = me.role === 'client';
-    return new Promise((resolve) => {
-      const dlg = document.createElement('dialog');
-      dlg.className = 'design-intro';
-      dlg.setAttribute('aria-labelledby', 'di-title');
-      dlg.innerHTML = `<div class="di-inner">
-        <div class="di-previews" aria-hidden="true">${designPreview('classic')}<span class="di-arrow">→</span>${designPreview('club')}</div>
-        <p class="di-kicker">Neu</p>
-        <h2 id="di-title">StayOnTrack hat ein neues Design</h2>
-        <p>Tiefes Navy, Beige aus dem Studio und ein kurzes Vibrieren, wenn du einen Satz abhakst oder etwas speicherst. Alles ist an seinem gewohnten Platz.</p>
-        <p class="di-ask"><strong>${client ? 'Du entscheidest mit:' : 'Deine Klienten entscheiden mit:'}</strong> ${client
-          ? 'Unter Einstellungen kannst du beide Designs ausprobieren und abstimmen, welches bleiben soll. Das bisherige Design gibt es weiterhin.'
-          : 'Sie stimmen unter Einstellungen ab. Das Ergebnis und die Kommentare siehst du in deiner Übersicht. Das bisherige Design bleibt wählbar.'}</p>
-        <div class="di-actions">
-          <button type="button" class="btn-ghost" data-design-later>Später</button>
-          <button type="button" class="btn-primary" data-design-go>${client ? 'Jetzt abstimmen' : 'Zum Design-Schalter'}</button>
-        </div>
-      </div>`;
-      document.body.appendChild(dlg);
-      let done = false;
-      const finish = (go) => {
-        if (done) return;
-        done = true;
-        me.showDesignIntro = false;
-        api('POST', '/api/me/design-intro/seen').catch(() => {});
-        dlg.close();
-        dlg.remove();
-        if (go) location.hash = client ? '#/settings' : '#/account';
-        resolve(go);
-      };
-      dlg.querySelector('[data-design-later]').addEventListener('click', () => finish(false));
-      dlg.querySelector('[data-design-go]').addEventListener('click', () => finish(true));
-      dlg.addEventListener('cancel', (e) => { e.preventDefault(); finish(false); });
-      dlg.showModal();
-      haptic('success');
-    });
-  }
-
   // ---------- appearance & language (per person, cached for the next start) ----------
   const PREFS_KEY = 'sot-prefs';
   function applyPrefs(p) {
@@ -8549,6 +8331,12 @@
         <span class="pref-label" id="pref-lang-l">Sprache</span>
         <div class="pref-choices" role="radiogroup" aria-labelledby="pref-lang-l">
           ${LANG_OPTIONS.map(([k, l]) => `<button type="button" role="radio" lang="${k}" aria-checked="${p.lang === k}" data-pref="lang" data-val="${k}" data-no-i18n>${l}</button>`).join('')}
+        </div>
+      </div>
+      <div class="pref-row">
+        <span class="pref-label" id="pref-design-l">Design</span>
+        <div class="pref-choices" role="radiogroup" aria-labelledby="pref-design-l">
+          ${[['club', 'Navy & Beige'], ['classic', 'Klassisch']].map(([k, l]) => `<button type="button" role="radio" aria-checked="${(p.design === 'classic' ? 'classic' : 'club') === k}" data-pref="design" data-val="${k}">${l}</button>`).join('')}
         </div>
       </div>
       <div class="pref-row">

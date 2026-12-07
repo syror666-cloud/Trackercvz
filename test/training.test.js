@@ -103,27 +103,30 @@ test('workouts: last values come back, history per exercise', async (t) => {
   const days = (await max('GET', '/api/training/template?split=ppl&days=3')).data.days;
   await max('PUT', '/api/training', { split: 'ppl', days });
   const push = days[0];
+  // dates relative to today, so they stay inside the allowed backfill window
+  const ago = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+  const [D1, D2, D3, D4, D5] = [9, 6, 2, 1, 0].map(ago);
   const log = (date, w) => max('POST', '/api/training/workouts', {
     date, dayId: push.id, dayName: push.name,
     exercises: [{ name: 'Bankdrücken', sets: [{ weight: w, reps: 8 }, { weight: w, reps: 7 }, { weight: '', reps: '' }] }],
   });
-  assert.equal((await log('2026-11-02', 60)).status, 200);
-  await log('2026-11-05', 62.5);
-  const r = await log('2026-11-09', 65);
+  assert.equal((await log(D1, 60)).status, 200);
+  await log(D2, 62.5);
+  const r = await log(D3, 65);
   assert.deepEqual(r.data.last['bankdrücken'].sets, [{ weight: 65, reps: 8 }, { weight: 65, reps: 7 }]);
-  assert.equal(r.data.last['bankdrücken'].date, '2026-11-09');
+  assert.equal(r.data.last['bankdrücken'].date, D3);
   // saving the same day again replaces the sets instead of adding more
-  await max('POST', '/api/training/workouts', { date: '2026-11-09', dayId: push.id, dayName: push.name, exercises: [{ name: 'bankdrücken ', sets: [{ weight: 67.5, reps: 6 }] }] });
+  await max('POST', '/api/training/workouts', { date: D3, dayId: push.id, dayName: push.name, exercises: [{ name: 'bankdrücken ', sets: [{ weight: 67.5, reps: 6 }] }] });
 
   const hist = (await coach('GET', `/api/training/history?userId=${id}`)).data.exercises;
   const bench = hist.find((e) => e.key === 'bankdrücken');
-  assert.deepEqual(bench.sessions.map((s) => [s.date, s.topWeight]), [['2026-11-02', 60], ['2026-11-05', 62.5], ['2026-11-09', 67.5]]);
+  assert.deepEqual(bench.sessions.map((s) => [s.date, s.topWeight]), [[D1, 60], [D2, 62.5], [D3, 67.5]]);
   assert.equal(bench.best, 67.5);
   assert.equal(bench.sessions.at(-1).sets.length, 1);
 
   assert.equal((await max('POST', '/api/training/workouts', { date: 'gestern', dayId: push.id, exercises: [] })).status, 400);
-  assert.equal((await max('POST', '/api/training/workouts', { date: '2026-11-10', dayId: push.id, exercises: [{ name: 'X', sets: [{ weight: -5, reps: 3 }] }] })).status, 400);
+  assert.equal((await max('POST', '/api/training/workouts', { date: D4, dayId: push.id, exercises: [{ name: 'X', sets: [{ weight: -5, reps: 3 }] }] })).status, 400);
   // a workout without any filled set is not stored
-  await max('POST', '/api/training/workouts', { date: '2026-11-11', dayId: push.id, dayName: 'Push A', exercises: [{ name: 'Dips', sets: [{ weight: null, reps: null }] }] });
-  assert.equal((await max('GET', '/api/training')).data.recent.some((w) => w.date === '2026-11-11'), false);
+  await max('POST', '/api/training/workouts', { date: D5, dayId: push.id, dayName: 'Push A', exercises: [{ name: 'Dips', sets: [{ weight: null, reps: null }] }] });
+  assert.equal((await max('GET', '/api/training')).data.recent.some((w) => w.date === D5), false);
 });
