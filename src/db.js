@@ -310,6 +310,17 @@ CREATE TABLE IF NOT EXISTS food_favorites (
   UNIQUE (client_id, name, brand)
 );
 
+-- Advent calendar: opened doors per person and year, with what they gave (tokens, one-time fridge item).
+CREATE TABLE IF NOT EXISTS advent_doors (
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  year        INTEGER NOT NULL,
+  day         INTEGER NOT NULL,
+  tokens      INTEGER NOT NULL DEFAULT 0,
+  item        TEXT,
+  opened_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  PRIMARY KEY (user_id, year, day)
+);
+
 -- A client's own meals: several foods saved together under a name ("Mein Frühstück").
 CREATE TABLE IF NOT EXISTS saved_meals (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,

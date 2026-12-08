@@ -1,5 +1,7 @@
 'use strict';
 
+const { ADVENT_ITEMS } = require('./advent');
+
 // Hall of Fame shop: medals are worth tokens (bronze 1, silver 2, gold 3); bought cans go into the client's fridge.
 
 /** Rarity, rarest last. The fridge sorts cans by rarity, rarest top left. */
@@ -39,12 +41,17 @@ const FLAVORS = [
   { key: 'galaxy_shaker', name: 'Galaxy Shaker', kind: 'shaker', price: 8, rarity: 'cosmic', colors: ['#1a1450', '#0b0830', '#9d8bff', '#5ef2ff'] },
 ];
 
+/** Everything that can stand in a fridge: the shop's items plus the one-time ones from the advent calendar
+ *  (those have `exclusive` set and can't be bought). */
+const ALL_ITEMS = FLAVORS.concat(ADVENT_ITEMS);
+
 function shopRoutes({ db, HttpError, readBody, requireUser, targetClient, achievements }) {
   const q = {
     items: db.prepare('SELECT * FROM fridge_items WHERE client_id = ? ORDER BY id'),
     spent: db.prepare('SELECT COALESCE(SUM(cost), 0) AS n FROM fridge_items WHERE client_id = ?'),
     insert: db.prepare('INSERT INTO fridge_items (client_id, flavor, cost) VALUES (?, ?, ?)'),
-    newest: db.prepare('SELECT * FROM fridge_items WHERE client_id = ? ORDER BY id DESC LIMIT 1'),
+    // gifts (cost 0, e.g. from the advent calendar) are never taken back
+    newest: db.prepare('SELECT * FROM fridge_items WHERE client_id = ? AND cost > 0 ORDER BY id DESC LIMIT 1'),
     remove: db.prepare('DELETE FROM fridge_items WHERE id = ?'),
     clear: db.prepare('DELETE FROM fridge_items WHERE client_id = ?'),
     owns: db.prepare('SELECT 1 FROM fridge_items WHERE client_id = ? AND flavor = ? LIMIT 1'),
@@ -63,7 +70,7 @@ function shopRoutes({ db, HttpError, readBody, requireUser, targetClient, achiev
       if (!item) break;
       q.remove.run(item.id);
       spent -= item.cost;
-      const f = FLAVORS.find((x) => x.key === item.flavor);
+      const f = ALL_ITEMS.find((x) => x.key === item.flavor);
       revoked.push({ flavor: item.flavor, name: f ? f.name : item.flavor, cost: item.cost });
     }
     return revoked;
@@ -75,7 +82,7 @@ function shopRoutes({ db, HttpError, readBody, requireUser, targetClient, achiev
     const spent = q.spent.get(clientId).n;
     return {
       revoked,
-      flavors: FLAVORS,
+      flavors: ALL_ITEMS,
       rarities: RARITIES,
       balance: { earned, spent, available: Math.max(0, earned - spent) },
       items: q.items.all(clientId).map((i) => ({ id: i.id, flavor: i.flavor, cost: i.cost, boughtAt: i.bought_at })),
@@ -90,7 +97,7 @@ function shopRoutes({ db, HttpError, readBody, requireUser, targetClient, achiev
     return {
       revoked: [],
       free: true,
-      flavors: FLAVORS,
+      flavors: ALL_ITEMS,
       rarities: RARITIES,
       balance: { earned: 0, spent: 0, available: 0 },
       items: q.items.all(coachId).map((i) => ({ id: i.id, flavor: i.flavor, cost: 0, boughtAt: i.bought_at })),

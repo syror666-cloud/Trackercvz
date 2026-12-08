@@ -506,6 +506,16 @@
   // of them (newest first); once dismissed it does not come back on any device.
   const CHANGELOG = [
     {
+      id: '2026-12-advent', date: 'Dezember 2026',
+      client: [
+        ['🎄', 'Adventskalender', 'Bis zum 27. Dezember steht oben auf deiner Startseite ein Adventskalender. Jeden Tag geht eine Tür auf, mit Token für den Kühlschrank-Shop, Tipps, Rezepten und kleinen Challenges.'],
+        ['⭐', 'Nur im Kalender', 'An einigen Tagen steckt ein Gegenstand für deinen Kühlschrank hinter der Tür, den man nirgends kaufen kann. Verpasste Türen kannst du bis zum 27. nachholen.'],
+      ],
+      coach: [
+        ['🎄', 'Adventskalender', 'Klienten haben bis zum 27. Dezember einen Adventskalender auf der Startseite: Token für den Shop, Tipps, Rezepte, Challenges und fünf exklusive Kühlschrank-Gegenstände. Du kannst ihn auf deiner Startseite selbst ausprobieren, die Gegenstände landen dann in deinem Test-Kühlschrank.'],
+      ],
+    },
+    {
       id: '2026-12-food-comfort', date: 'Dezember 2026',
       client: [
         ['⭐', 'Favoriten', 'Tipp beim Eintragen oder beim Bearbeiten auf „☆ Als Favorit merken“. Deine Favoriten stehen beim Hinzufügen ganz oben, mit deiner üblichen Menge.'],
@@ -1071,6 +1081,7 @@
     renderNav();
     if (!unreadTimer) unreadTimer = setInterval(refreshUnread, 30000);
     refreshUnread();
+    if (location.hash === '#/advent') return renderAdvent();
     const m = location.hash.match(/^#\/client\/(\d+)(?:\/(chat|nutrition|fame(?:\/fridge)?|training(?:\/history)?))?/);
     if (me.role === 'coach') {
       if (m) return renderCoachClient(Number(m[1]), m[2] || 'overview');
@@ -2048,6 +2059,7 @@
         <div>${eyebrow(todayLong())}<h1>${greeting()}, ${esc(me.displayName.split(' ')[0])}</h1><p class="muted" id="streak"></p></div>
       </div>`}
       ${me.archivedAt ? `<div class="card pause-note" role="status"><span aria-hidden="true">⏸</span><span><strong>Coaching pausiert${me.archiveUntil ? ` bis ${esc(fmtDate(me.archiveUntil, { day: 'numeric', month: 'long' }))}` : ''}</strong><span class="muted small">Erinnerungen sind solange aus. Du kannst weiter eintragen und deinem Coach schreiben.</span></span></div>` : ''}
+      <div id="advent-card"></div>
       <section class="card kcal-card" id="kcal-card" hidden aria-label="Kalorien heute"></section>
       <div id="coach-note"></div>
       <div id="recap-card"></div>
@@ -2341,6 +2353,7 @@
       },
     });
     mountCoachNote(document.getElementById('coach-note'));
+    mountAdventCard(document.getElementById('advent-card'));
     mountH2HHome(document.getElementById('h2h-home'));
     mountClientCheckin(document.getElementById('checkin-card'), async () => {
       const g = await api('GET', '/api/goals');
@@ -3444,6 +3457,7 @@
         <button class="btn-primary" id="btn-new-client" type="button">+ Neuer Klient</button>
       </div>
       ${me.twoFactor ? '' : `<a class="card tfa-nudge" id="tfa-nudge" href="#/account"><span aria-hidden="true">🔐</span><span><strong>Schütze dein Coach-Konto mit Zwei-Faktor-Anmeldung</strong><span class="muted small">Dein Konto ist der Schlüssel zu allen Klientendaten. Mit Authy &amp; Co. in 2 Minuten eingerichtet.</span></span><span class="att-chev" aria-hidden="true">›</span></a>`}
+      <div id="advent-card"></div>
       <div id="feedback-card"></div>
       ${clients.length ? '<div id="attention"></div>' : ''}
       ${clients.length ? coachDashboard(clients, queue, weightAutomation) : ''}
@@ -3493,6 +3507,7 @@
     mountInvites(document.getElementById('invites-card'));
     mountAttention(document.getElementById('attention'));
     mountFeedbackCard(document.getElementById('feedback-card'));
+    mountAdventCard(document.getElementById('advent-card'));
     app.querySelectorAll('[data-unarchive]').forEach((b) => b.addEventListener('click', (e) => {
       e.preventDefault();
       unarchiveClient(Number(b.dataset.unarchive), b, () => renderCoachHome());
@@ -5179,6 +5194,190 @@
   }
 
   /** "More": everything that isn't in the tab bar. */
+  // ---------- advent calendar ----------
+  const ADVENT_ICON = {
+    gift: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="9" width="17" height="11.5" rx="1.5"/><path d="M2.5 9h19V6.5h-19zM12 6.5v14M12 6.5C10 3 6.5 3.2 7 5.3 7.4 6.6 12 6.5 12 6.5zm0 0c2-3.5 5.5-3.3 5-1.2-.4 1.3-5 1.2-5 1.2z"/></svg>',
+    recipe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6 3v7a2 2 0 0 0 4 0V3M8 10v11M17 21V3c-2.5 1.5-3.5 4.5-3.5 8h3.5"/></svg>',
+    challenge: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 21c-4 0-6.5-2.7-6.5-6.2C5.5 10 10 8.5 10 3c3 1.8 5 4.5 5 7.5 1-.6 1.6-1.7 1.8-3C18 9 18.5 11 18.5 14.8 18.5 18.3 16 21 12 21z"/></svg>',
+    tip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.7.5 1 1.2 1 2.1h5c0-.9.3-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>',
+    item: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg>',
+  };
+  const ADVENT_KIND = { gift: 'Geschenk', recipe: 'Rezept', challenge: 'Challenge', tip: 'Tipp', item: 'Nur im Kalender' };
+  // scattered like a printed calendar; w = wide, t = tall, b = big, n = navy door
+  const ADVENT_LAYOUT = [[17, ''], [6, 'w'], [3, 'n'], [11, 't'], [22, ''], [1, 'n'], [9, ''], [14, 'n'], [24, 'b'], [5, ''], [19, 'n'], [13, 't'],
+    [8, ''], [20, 'n'], [2, ''], [16, 'w'], [10, 'n'], [23, ''], [18, 'n'], [7, ''], [12, 'w n'], [4, ''], [21, 'n'], [15, '']];
+
+  /** Home: the card that opens the calendar (1–27 December only). */
+  async function mountAdventCard(root) {
+    if (!root) return;
+    let s;
+    try {
+      s = await api('GET', '/api/advent');
+    } catch {
+      return;
+    }
+    if (!s.active || !root.isConnected) return;
+    const byDay = new Map(s.doors.map((d) => [d.day, d]));
+    const todays = byDay.get(s.today);
+    const cells = Array.from({ length: 24 }, (_, i) => {
+      const d = byDay.get(i + 1);
+      return `<i class="${d.opened ? 'o' : i + 1 === s.today ? 't' : ''}"></i>`;
+    }).join('');
+    const waiting = s.doors.filter((d) => d.available && !d.opened).length;
+    const line = todays && !todays.opened ? `Tür ${s.today} wartet auf dich` : waiting ? `${waiting} ${waiting === 1 ? 'Tür' : 'Türen'} zum Nachholen` : `${s.opened} von ${s.doors.length} Türen offen`;
+    root.innerHTML = `<a class="advent-teaser" href="#/advent">
+      <span class="at-mini" aria-hidden="true">${cells}</span>
+      <span class="at-text"><strong>Adventskalender</strong><span>${esc(line)}</span></span>
+      <span class="at-chev" aria-hidden="true">›</span></a>`;
+  }
+
+  async function renderAdvent() {
+    setView(LOADING);
+    let s;
+    try {
+      s = await api('GET', '/api/advent');
+    } catch (err) {
+      setView(`<div class="card empty-state">${esc(err.message)}</div>`);
+      return;
+    }
+    if (!s.active) {
+      setView(`<div class="card empty-state"><p><strong>Der Adventskalender ist gerade nicht da.</strong></p><p class="muted">Er steht vom 1. bis 27. Dezember auf deiner Startseite.</p><p><a href="#/">Zur Startseite</a></p></div>`);
+      return;
+    }
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setView(`
+      <div class="advent-board">
+        <div class="advent-snow" aria-hidden="true">${Array.from({ length: 22 }, (_, i) => `<i style="left:${(i * 37) % 100}%;animation-duration:${10 + ((i * 7) % 9)}s;animation-delay:-${(i * 5) % 17}s"></i>`).join('')}</div>
+        <div class="advent-head">
+          <div><h1>Advent im Studio</h1><p id="adv-count"></p></div>
+          <a class="advent-close" href="#/" aria-label="Zur Startseite">✕</a>
+        </div>
+        <div class="advent-grid" id="adv-grid"></div>
+        <h2 class="advent-sub">Zwischen den Jahren</h2>
+        <div class="advent-extra" id="adv-extra"></div>
+      </div>
+      <div class="advent-shade" id="adv-shade" hidden></div>
+      <div class="advent-sheet" id="adv-sheet" role="dialog" aria-modal="true" aria-labelledby="adv-title" hidden></div>`);
+    const grid = document.getElementById('adv-grid');
+    const extra = document.getElementById('adv-extra');
+    const sheet = document.getElementById('adv-sheet');
+    const shade = document.getElementById('adv-shade');
+    const byDay = () => new Map(s.doors.map((d) => [d.day, d]));
+
+    const doorHtml = (day, cls) => {
+      const d = byDay().get(day);
+      const st = d.opened ? 'open' : !d.available ? 'locked' : day === s.today ? 'today' : 'missed';
+      return `<button type="button" class="adv-door ${cls} ${st}" data-day="${day}" aria-label="Tür ${day}${st === 'locked' ? ', noch zu' : st === 'open' ? ', offen' : ''}">
+        <span class="adv-inside">${d.opened ? ADVENT_ICON[d.kind] || '' : ''}</span>
+        <span class="adv-leaf"><span class="adv-num">${day}</span>${st === 'missed' ? '<span class="adv-tag">nachholen</span>' : ''}</span></button>`;
+    };
+    const count = () => {
+      document.getElementById('adv-count').textContent = `${s.opened} von ${s.doors.length} Türen offen · ${s.tokens} Token gesammelt`;
+    };
+    const draw = () => {
+      grid.innerHTML = ADVENT_LAYOUT.map(([day, cls]) => doorHtml(day, cls)).join('');
+      extra.innerHTML = [25, 26, 27].map((day) => doorHtml(day, 'n')).join('');
+      count();
+    };
+
+    const closeSheet = () => {
+      sheet.classList.remove('on');
+      shade.classList.remove('on');
+      setTimeout(() => {
+        if (!sheet.classList.contains('on')) {
+          sheet.hidden = true;
+          shade.hidden = true;
+        }
+      }, reduced ? 0 : 350);
+    };
+    const openSheet = (d) => {
+      const item = d.item;
+      sheet.innerHTML = `<p class="adv-kick">Tür ${d.day} · ${esc(ADVENT_KIND[d.kind] || '')}</p>
+        <h2 id="adv-title">${esc(d.title)}</h2>
+        <p class="adv-text">${esc(d.text)}</p>
+        <div class="adv-rewards">
+          ${d.tokens ? `<div class="adv-reward"><i class="coin" aria-hidden="true"></i><span><strong>+${d.tokens} Token</strong><small>für den Kühlschrank-Shop</small></span></div>` : ''}
+          ${item ? `<div class="adv-reward adv-item">${coldCan(item)}<span><strong>${esc(item.name)}</strong><small>Nur im Adventskalender · steht jetzt in deinem Kühlschrank</small></span></div>` : ''}
+        </div>
+        <div class="dialog-actions">
+          ${item ? '<a class="btn-secondary" href="#/account/fame/fridge">Zum Kühlschrank</a>' : ''}
+          <button type="button" class="btn-primary" data-adv-close>Schön</button>
+        </div>`;
+      sheet.hidden = false;
+      shade.hidden = false;
+      requestAnimationFrame(() => {
+        sheet.classList.add('on');
+        shade.classList.add('on');
+        sheet.querySelector('[data-adv-close]').focus({ preventScroll: true });
+      });
+    };
+    const burst = (door) => {
+      if (reduced) return;
+      for (let i = 0; i < 16; i++) {
+        const sp = document.createElement('i');
+        sp.className = 'adv-spark';
+        const a = (Math.PI * 2 * i) / 16 + Math.random() * 0.3;
+        const r = 50 + Math.random() * 50;
+        sp.style.setProperty('--dx', `${Math.cos(a) * r}px`);
+        sp.style.setProperty('--dy', `${Math.sin(a) * r}px`);
+        sp.style.animationDelay = `${Math.random() * 0.12}s`;
+        door.appendChild(sp);
+        setTimeout(() => sp.remove(), 1200);
+      }
+    };
+
+    const onDoor = async (e) => {
+      const btn = e.target.closest('.adv-door');
+      if (!btn) return;
+      const day = Number(btn.dataset.day);
+      const d = byDay().get(day);
+      if (d.opened) return openSheet(d);
+      if (!d.available) {
+        btn.classList.remove('shake');
+        void btn.offsetWidth;
+        btn.classList.add('shake');
+        haptic('error');
+        const n = day - s.today;
+        toast(`Noch ${n} ${n === 1 ? 'Tag' : 'Tage'} bis Tür ${day}.`);
+        return;
+      }
+      if (btn.classList.contains('busy')) return;
+      btn.classList.add('busy', 'open');
+      btn.classList.remove('today', 'missed');
+      const tag = btn.querySelector('.adv-tag');
+      if (tag) tag.remove();
+      const started = Date.now();
+      try {
+        const r = await api('POST', `/api/advent/${day}/open`);
+        s = r.state;
+        btn.querySelector('.adv-inside').innerHTML = ADVENT_ICON[r.door.kind] || '';
+        haptic('success');
+        burst(btn);
+        count();
+        setTimeout(() => {
+          btn.classList.remove('busy');
+          openSheet(r.door);
+        }, reduced ? 0 : Math.max(0, 650 - (Date.now() - started)));
+      } catch (err) {
+        btn.classList.remove('busy', 'open');
+        toast(err.message, true);
+        draw();
+      }
+    };
+    grid.addEventListener('click', onDoor);
+    extra.addEventListener('click', onDoor);
+    sheet.addEventListener('click', (e) => {
+      if (e.target.closest('[data-adv-close]')) closeSheet();
+    });
+    shade.addEventListener('click', closeSheet);
+    const onKey = (e) => {
+      if (e.key === 'Escape' && !sheet.hidden) closeSheet();
+    };
+    document.addEventListener('keydown', onKey);
+    onCleanup(() => document.removeEventListener('keydown', onKey));
+    draw();
+  }
+
   function renderMore() {
     const row = (href, icon, label, sub, extra = '') => `<a class="more-row" href="${href}" ${extra}><span class="more-icon" aria-hidden="true">${icon}</span>
       <span class="more-text"><strong>${label}</strong>${sub ? `<span class="muted small">${sub}</span>` : ''}</span>${href === '#/chat' ? '<span class="count" data-unread hidden></span>' : ''}<span class="att-chev" aria-hidden="true">›</span></a>`;
@@ -9156,7 +9355,7 @@
   /** Shop grouped by rarity, from common to cosmic. */
   function shopSections(flavors, card) {
     const groups = Object.keys(RARITY)
-      .map((r) => [r, flavors.filter((f) => f.rarity === r).sort((a, b) => a.price - b.price || a.name.localeCompare(b.name))])
+      .map((r) => [r, flavors.filter((f) => !f.exclusive && f.rarity === r).sort((a, b) => a.price - b.price || a.name.localeCompare(b.name))])
       .filter(([, list]) => list.length);
     return groups.map(([r, list]) => `<section class="shop-group r-${r}" aria-label="${esc(RARITY[r].name)}">
         <h3 class="shop-group-head"><span class="gem-wrap">${gemSvg(r)}</span>${esc(RARITY[r].name)} <span class="muted small">${list.length}</span></h3>

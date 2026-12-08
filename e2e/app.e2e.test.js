@@ -434,3 +434,31 @@ test('design: no vote anymore, tab bar stays at the bottom, the look is switched
   assert.deepEqual(errors, []);
   assert.deepEqual(coach.errors, []);
 });
+
+test('advent: card on the home screen, door opens with its gift, a future door stays shut', { skip }, async () => {
+  process.env.ADVENT_TODAY = '2026-12-08';
+  try {
+    const { page, errors } = await loginAs('max', 'maxpass123', { width: 390, height: 844 });
+    await page.waitForSelector('.advent-teaser');
+    await page.click('.advent-teaser');
+    await page.waitForSelector('.adv-door[data-day="6"]');
+    // door 6 is missed but can still be opened; its fridge-only item appears in the sheet
+    await page.click('.adv-door[data-day="6"]');
+    await page.waitForSelector('#adv-sheet:not([hidden])');
+    assert.match(await page.textContent('#adv-sheet'), /Ultra Nikolaus/);
+    assert.match(await page.textContent('#adv-sheet'), /\+2 Token/);
+    await page.click('[data-adv-close]');
+    await page.waitForSelector('#adv-sheet[hidden]', { state: 'attached' });
+    assert.ok(await page.locator('.adv-door[data-day="6"].open').count());
+    // door 9 is tomorrow and stays shut
+    await page.click('.adv-door[data-day="9"]');
+    await page.waitForTimeout(400);
+    assert.equal(await page.locator('.adv-door[data-day="9"].open').count(), 0);
+    assert.ok(await page.locator('#adv-sheet[hidden]').count());
+    const fridge = await page.evaluate(() => fetch('/api/shop').then((r) => r.json()));
+    assert.ok(JSON.stringify(fridge).includes('advent_nikolaus'));
+    assert.deepEqual(errors, []);
+  } finally {
+    delete process.env.ADVENT_TODAY;
+  }
+});

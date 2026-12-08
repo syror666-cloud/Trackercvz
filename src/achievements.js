@@ -107,6 +107,8 @@ function achievementsModule({ db, targetClient, HttpError, readBody, requireUser
     ),
     // Head2Head: every won duel (final score) is worth 1 token
     h2hWins: db.prepare('SELECT COUNT(*) AS n FROM h2h_challenges WHERE winner_id = ? AND frozen_at IS NOT NULL'),
+    // advent calendar: every opened door is worth its tokens
+    adventTokens: db.prepare('SELECT COALESCE(SUM(tokens), 0) AS n FROM advent_doors WHERE user_id = ?'),
     checkins: db.prepare(
       "SELECT substr(accepted_at, 1, 10) AS date FROM checkins WHERE client_id = ? AND status = 'accepted' AND accepted_at IS NOT NULL ORDER BY accepted_at"
     ),
@@ -177,10 +179,11 @@ function achievementsModule({ db, targetClient, HttpError, readBody, requireUser
         // shop currency: bronze 1, silver 2, gold 3 tokens
         medalTokens: list.reduce((sum, a) => sum + a.tiers.reduce((t, tier, i) => t + (tier.achievedAt ? TOKENS[i] : 0), 0), 0),
         h2hWins: q.h2hWins.get(clientId).n,
+        adventTokens: q.adventTokens.get(clientId).n,
       },
     };
-    // shop currency: bronze 1, silver 2, gold 3 tokens per medal, plus 1 per won Head2Head duel
-    out.summary.tokens = out.summary.medalTokens + out.summary.h2hWins;
+    // shop currency: bronze 1, silver 2, gold 3 tokens per medal, plus 1 per won Head2Head duel, plus advent doors
+    out.summary.tokens = out.summary.medalTokens + out.summary.h2hWins + out.summary.adventTokens;
     return out;
   }
 
