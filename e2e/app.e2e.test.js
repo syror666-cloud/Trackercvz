@@ -457,6 +457,17 @@ test('advent: card on the home screen, door opens with its gift, a future door s
     assert.ok(await page.locator('#adv-sheet[hidden]').count());
     const fridge = await page.evaluate(() => fetch('/api/shop').then((r) => r.json()));
     assert.ok(JSON.stringify(fridge).includes('advent_nikolaus'));
+    // in the fridge a tap on the item shows its info card
+    await page.goto(`${base}/#/account/fame/fridge`);
+    await page.click('.shelf-can:has-text("Ultra Nikolaus")');
+    await page.waitForSelector('dialog[open] .item-info');
+    const info = await page.textContent('dialog[open] .item-info');
+    assert.match(info, /Episch/);
+    assert.match(info, /Koffein-Schub/);
+    assert.match(info, /Nur im Adventskalender 2026/);
+    await page.click('dialog[open] [data-close]');
+    await page.waitForSelector('dialog[open]', { state: 'detached' }).catch(() => {});
+    assert.equal(await page.locator('dialog[open]').count(), 0);
     assert.deepEqual(errors, []);
   } finally {
     delete process.env.ADVENT_TODAY;

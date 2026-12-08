@@ -1023,6 +1023,54 @@ Christkind-Shaker|Christkind shaker|Shaker Christkind|Shaker Christkind
 Klienten haben bis zum 27. Dezember einen Adventskalender auf der Startseite: Token für den Shop, Tipps, Rezepte, Challenges und fünf exklusive Kühlschrank-Gegenstände. Du kannst ihn auf deiner Startseite selbst ausprobieren, die Gegenstände landen dann in deinem Test-Kühlschrank.|Until 27 December clients have an advent calendar on their home screen: tokens for the shop, tips, recipes, challenges and five exclusive fridge items. You can try it yourself on your home screen; the items then go into your test fridge.|Hasta el 27 de diciembre los clientes tienen un calendario de Adviento en su inicio: tokens para la tienda, consejos, recetas, retos y cinco objetos exclusivos para la nevera. Puedes probarlo en tu inicio; los objetos irán a tu nevera de prueba.|Fino al 27 dicembre i clienti hanno un calendario dell'Avvento nella home: token per il negozio, consigli, ricette, sfide e cinque oggetti esclusivi per il frigo. Puoi provarlo nella tua home; gli oggetti finiscono nel tuo frigo di prova.
 Bis zum 27. Dezember steht oben auf deiner Startseite ein Adventskalender. Jeden Tag geht eine Tür auf, mit Token für den Kühlschrank-Shop, Tipps, Rezepten und kleinen Challenges.|Until 27 December there's an advent calendar at the top of your home screen. A door opens every day, with tokens for the fridge shop, tips, recipes and small challenges.|Hasta el 27 de diciembre hay un calendario de Adviento arriba en tu inicio. Cada día se abre una puerta, con tokens para la tienda de la nevera, consejos, recetas y pequeños retos.|Fino al 27 dicembre in cima alla tua home c'è un calendario dell'Avvento. Ogni giorno si apre una porta, con token per il negozio del frigo, consigli, ricette e piccole sfide.
 An einigen Tagen steckt ein Gegenstand für deinen Kühlschrank hinter der Tür, den man nirgends kaufen kann. Verpasste Türen kannst du bis zum 27. nachholen.|On some days there's an item for your fridge behind the door that you can't buy anywhere. You can catch up on missed doors until the 27th.|Algunos días detrás de la puerta hay un objeto para tu nevera que no se puede comprar en ningún sitio. Las puertas perdidas puedes recuperarlas hasta el 27.|In alcuni giorni dietro la porta c'è un oggetto per il tuo frigo che non si può comprare da nessuna parte. Le porte perse puoi recuperarle fino al 27.
+Energy Drink|Energy drink|Bebida energética|Energy drink
+Pulver|Powder|Polvo|Polvere
+Shaker|Shaker|Shaker|Shaker
+Riegel|Bar|Barrita|Barretta
+Getränk|Drink|Bebida|Bevanda
+Becher|Cup|Vaso|Bicchiere
+Sammlerstück|Collectible|Objeto de colección|Pezzo da collezione
+Koffein-Schub|Caffeine kick|Subidón de cafeína|Carica di caffeina
+Gönn-Faktor|Treat factor|Factor capricho|Fattore sfizio
+Seltenheit|Rarity|Rareza|Rarità
+Herkunft|Origin|Origen|Origine
+Im Kühlschrank seit|In the fridge since|En la nevera desde|Nel frigo dal
+Spielwerte, keine Nährwertangaben.|Game values, not nutrition facts.|Valores de juego, no información nutricional.|Valori di gioco, non valori nutrizionali.
+Nur im Adventskalender 2026|Advent calendar 2026 only|Solo en el calendario de Adviento 2026|Solo nel calendario dell'Avvento 2026
+Der Klassiker: leicht zitronig und zuckerfrei. Passt immer.|The classic: lightly citrusy and sugar-free. Always fits.|El clásico: ligeramente cítrico y sin azúcar. Siempre encaja.|Il classico: leggermente agrumato e senza zucchero. Va sempre bene.
+Grapefruit mit einem Hauch Beere.|Grapefruit with a hint of berry.|Pomelo con un toque de frutos rojos.|Pompelmo con un tocco di frutti di bosco.
+Frisch und leicht säuerlich.|Fresh and slightly tart.|Fresco y ligeramente ácido.|Fresco e leggermente aspro.
+Beerig und süß, der Liebling im Studio.|Berry and sweet, the studio favourite.|Afrutado y dulce, el favorito del estudio.|Ai frutti di bosco e dolce, il preferito in palestra.
+Kiwi, Limette und Gurke. Sehr frisch.|Kiwi, lime and cucumber. Very fresh.|Kiwi, lima y pepino. Muy fresco.|Kiwi, lime e cetriolo. Freschissimo.
+Mango mit Urlaubsgefühl.|Mango with a holiday feeling.|Mango con sabor a vacaciones.|Mango con aria di vacanza.
+Traubig und ein bisschen exotisch.|Grapey and a little exotic.|Sabor a uva y algo exótico.|All'uva e un po' esotico.
+Orange, etwas sanfter im Schub.|Orange, a slightly gentler kick.|Naranja, con un subidón algo más suave.|Arancia, con una carica un po' più dolce.
+Wassermelone, süß und sommerlich.|Watermelon, sweet and summery.|Sandía, dulce y veraniega.|Anguria, dolce ed estiva.
+Pfirsich mit Eistee-Charakter.|Peach with an iced-tea touch.|Melocotón con aire de té helado.|Pesca con un tocco di tè freddo.
+Ananas in Gold. Nicht jeder hat sie.|Pineapple in gold. Not everyone has it.|Piña en oro. No todos la tienen.|Ananas in oro. Non ce l'hanno tutti.
+Dunkle Beeren, kräftig im Geschmack.|Dark berries, bold in taste.|Frutos oscuros, sabor intenso.|Frutti scuri, gusto deciso.
+Ein Becher vom Cheat Day. Gehört dazu.|A cup from cheat day. Part of the deal.|Un vaso del cheat day. Forma parte.|Un bicchiere del cheat day. Fa parte del gioco.
+Reines Sammlerstück für die Vitrine.|Purely a collectible for the showcase.|Puro objeto de colección para la vitrina.|Puro pezzo da collezione per la vetrina.
+Unspektakulär, aber jeden Tag dabei.|Unspectacular, but there every day.|Nada espectacular, pero presente cada día.|Niente di speciale, ma presente ogni giorno.
+Der Shaker, der immer in der Sporttasche liegt.|The shaker that's always in the gym bag.|El shaker que siempre está en la bolsa de deporte.|Lo shaker che è sempre nella borsa della palestra.
+Eiweißriegel für unterwegs.|Protein bar for on the go.|Barrita de proteína para llevar.|Barretta proteica da portare in giro.
+Klares Whey: erfrischend statt cremig.|Clear whey: refreshing instead of creamy.|Whey transparente: refrescante en vez de cremoso.|Whey trasparente: rinfrescante invece che cremoso.
+Sirup ohne Zucker, macht aus Wasser ein Getränk.|Sugar-free syrup that turns water into a drink.|Sirope sin azúcar que convierte el agua en bebida.|Sciroppo senza zucchero che trasforma l'acqua in una bevanda.
+Kaffee und Eiweiß in einem, für den Morgen.|Coffee and protein in one, for the morning.|Café y proteína en uno, para la mañana.|Caffè e proteine in uno, per il mattino.
+Fertig gemischtes Clear Whey, eiskalt.|Ready-mixed clear whey, ice cold.|Whey transparente ya mezclado, bien frío.|Whey trasparente già pronto, ghiacciato.
+Cremiges Whey, der Studio-Standard.|Creamy whey, the studio standard.|Whey cremoso, el estándar del estudio.|Whey cremoso, lo standard della palestra.
+Pre-Workout für die harten Einheiten.|Pre-workout for the tough sessions.|Pre-entreno para las sesiones duras.|Pre-workout per gli allenamenti duri.
+Matcha: ein sanfterer Schub.|Matcha: a gentler kick.|Matcha: un subidón más suave.|Matcha: una carica più dolce.
+Ein Shaker aus Gold. Reine Angeberei.|A shaker made of gold. Pure showing off.|Un shaker de oro. Pura fanfarronería.|Uno shaker d'oro. Pura ostentazione.
+Aus einer anderen Galaxie. Kaum jemand hat sie.|From another galaxy. Hardly anyone has it.|De otra galaxia. Casi nadie la tiene.|Da un'altra galassia. Quasi nessuno ce l'ha.
+Das seltenste Zubehör im ganzen Shop.|The rarest accessory in the whole shop.|El accesorio más raro de toda la tienda.|L'accessorio più raro di tutto il negozio.
+Gab es nur hinter Tür 6 im Adventskalender.|Only came from door 6 of the advent calendar.|Solo estaba detrás de la puerta 6 del calendario de Adviento.|C'era solo dietro la porta 6 del calendario dell'Avvento.
+Zimtstern als Riegel, nur zur Weihnachtszeit.|A cinnamon star as a bar, only at Christmas.|Estrella de canela en barrita, solo en Navidad.|Stella alla cannella in barretta, solo a Natale.
+Whey mit Lebkuchen-Geschmack.|Whey with gingerbread flavour.|Whey con sabor a pan de especias.|Whey al gusto di pan di zenzero.
+Warm, würzig und ohne Alkohol.|Warm, spiced and alcohol-free.|Caliente, especiado y sin alcohol.|Caldo, speziato e analcolico.
+Das seltenste Stück im Adventskalender.|The rarest piece in the advent calendar.|La pieza más rara del calendario de Adviento.|Il pezzo più raro del calendario dell'Avvento.
+Kühlschrank-Info|Fridge info|Info de la nevera|Info del frigo
+Tipp auf einen Gegenstand im Kühlschrank zeigt eine kurze Übersicht: Seltenheit, Koffein-Schub, Eiweiß, Gönn-Faktor und woher er stammt.|Tap an item in the fridge for a short overview: rarity, caffeine kick, protein, treat factor and where it came from.|Toca un objeto de la nevera para ver un resumen: rareza, subidón de cafeína, proteína, factor capricho y de dónde viene.|Tocca un oggetto nel frigo per una breve scheda: rarità, carica di caffeina, proteine, fattore sfizio e da dove viene.
 heute|today|hoy|oggi
 gestern|yesterday|ayer|ieri
 noch nie|never|nunca|mai
@@ -1134,6 +1182,9 @@ noch nie|never|nunca|mai
     [/^Tür (\d+) · (.+)$/, W(0, (m) => `Door ${m[1]} · ${m[2]}`, (m) => `Puerta ${m[1]} · ${m[2]}`, (m) => `Porta ${m[1]} · ${m[2]}`)],
     [/^Noch (\d+) (Tag|Tage) bis Tür (\d+)\.$/, W(0, (m) => `${m[1]} more ${m[1] === '1' ? 'day' : 'days'} until door ${m[3]}.`, (m) => `Faltan ${m[1]} ${m[1] === '1' ? 'día' : 'días'} para la puerta ${m[3]}.`, (m) => `Ancora ${m[1]} ${m[1] === '1' ? 'giorno' : 'giorni'} alla porta ${m[3]}.`)],
     [/^\+(\d+) Token$/, W(0, (m) => `+${m[1]} tokens`, (m) => `+${m[1]} tokens`, (m) => `+${m[1]} token`)],
+    [/^Stufe (\d+) von (\d+)$/, W(0, (m) => `Level ${m[1]} of ${m[2]}`, (m) => `Nivel ${m[1]} de ${m[2]}`, (m) => `Livello ${m[1]} di ${m[2]}`)],
+    [/^Im Shop für (\d+) Token$/, W(0, (m) => `In the shop for ${m[1]} tokens`, (m) => `En la tienda por ${m[1]} tokens`, (m) => `Nel negozio per ${m[1]} token`)],
+    [/^(\d) von 5$/, W(0, (m) => `${m[1]} of 5`, (m) => `${m[1]} de 5`, (m) => `${m[1]} su 5`)],
     [/^Noch (\d+) Token$/, W(0, (m) => `${m[1]} more tokens`, (m) => `Faltan ${m[1]} tokens`, (m) => `Ancora ${m[1]} token`)],
     [/^(\d+) Token verdient$/, W(0, (m) => `${m[1]} tokens earned`, (m) => `${m[1]} tokens ganados`, (m) => `${m[1]} token guadagnati`)],
     [/^\(je (\d) Token\)$/, W(0, (m) => `(${m[1]} token${m[1] === '1' ? '' : 's'} each)`, (m) => `(${m[1]} token${m[1] === '1' ? '' : 's'} c/u)`, (m) => `(${m[1]} token l'una)`)],

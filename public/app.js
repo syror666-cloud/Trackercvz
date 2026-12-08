@@ -506,6 +506,15 @@
   // of them (newest first); once dismissed it does not come back on any device.
   const CHANGELOG = [
     {
+      id: '2026-12-fridge-info', date: 'Dezember 2026',
+      client: [
+        ['🥤', 'Kühlschrank-Info', 'Tipp auf einen Gegenstand im Kühlschrank zeigt eine kurze Übersicht: Seltenheit, Koffein-Schub, Eiweiß, Gönn-Faktor und woher er stammt.'],
+      ],
+      coach: [
+        ['🥤', 'Kühlschrank-Info', 'Tipp auf einen Gegenstand im Kühlschrank zeigt eine kurze Übersicht: Seltenheit, Koffein-Schub, Eiweiß, Gönn-Faktor und woher er stammt.'],
+      ],
+    },
+    {
       id: '2026-12-advent', date: 'Dezember 2026',
       client: [
         ['🎄', 'Adventskalender', 'Bis zum 27. Dezember steht oben auf deiner Startseite ein Adventskalender. Jeden Tag geht eine Tür auf, mit Token für den Kühlschrank-Shop, Tipps, Rezepten und kleinen Challenges.'],
@@ -8972,6 +8981,66 @@
     [3, 13, 22, 2, '#a9c6d4'], [3, 23, 22, 2, '#a9c6d4'], [3, 31, 22, 3, '#d6e7ef'],
   ], 'fridge-art');
 
+  // Info card for an item in the fridge: what it is and playful stats (0–5), no nutrition facts.
+  const ITEM_KIND = { can: 'Energy Drink', tub: 'Pulver', shaker: 'Shaker', bar: 'Riegel', bottle: 'Getränk', cup: 'Becher', pouch: 'Pulver', vial: 'Sammlerstück' };
+  // [Koffein-Schub, Eiweiß, Gönn-Faktor, Text]
+  const ITEM_INFO = {
+    white: [4, 0, 2, 'Der Klassiker: leicht zitronig und zuckerfrei. Passt immer.'],
+    rosa: [4, 0, 3, 'Grapefruit mit einem Hauch Beere.'],
+    blue: [4, 0, 2, 'Frisch und leicht säuerlich.'],
+    red: [4, 0, 3, 'Beerig und süß, der Liebling im Studio.'],
+    paradise: [4, 0, 3, 'Kiwi, Limette und Gurke. Sehr frisch.'],
+    fiesta: [4, 0, 4, 'Mango mit Urlaubsgefühl.'],
+    violet: [4, 0, 3, 'Traubig und ein bisschen exotisch.'],
+    sunrise: [3, 0, 3, 'Orange, etwas sanfter im Schub.'],
+    watermelon: [4, 0, 4, 'Wassermelone, süß und sommerlich.'],
+    peachy: [4, 0, 4, 'Pfirsich mit Eistee-Charakter.'],
+    gold: [4, 0, 4, 'Ananas in Gold. Nicht jeder hat sie.'],
+    black: [4, 0, 3, 'Dunkle Beeren, kräftig im Geschmack.'],
+    mcd_cup: [0, 0, 5, 'Ein Becher vom Cheat Day. Gehört dazu.'],
+    testo_vial: [0, 0, 1, 'Reines Sammlerstück für die Vitrine.'],
+    creatine: [0, 0, 1, 'Unspektakulär, aber jeden Tag dabei.'],
+    esn_shaker: [0, 0, 1, 'Der Shaker, der immer in der Sporttasche liegt.'],
+    esn_bar: [0, 3, 4, 'Eiweißriegel für unterwegs.'],
+    esn_isoclear: [0, 5, 2, 'Klares Whey: erfrischend statt cremig.'],
+    more_zero: [0, 0, 4, 'Sirup ohne Zucker, macht aus Wasser ein Getränk.'],
+    esn_flexpresso: [3, 4, 4, 'Kaffee und Eiweiß in einem, für den Morgen.'],
+    clear_bottle: [0, 4, 3, 'Fertig gemischtes Clear Whey, eiskalt.'],
+    esn_designer_whey: [0, 5, 3, 'Cremiges Whey, der Studio-Standard.'],
+    esn_crank: [5, 0, 2, 'Pre-Workout für die harten Einheiten.'],
+    more_matcha: [2, 0, 4, 'Matcha: ein sanfterer Schub.'],
+    gold_shaker: [0, 0, 5, 'Ein Shaker aus Gold. Reine Angeberei.'],
+    ultra_cosmos: [5, 0, 5, 'Aus einer anderen Galaxie. Kaum jemand hat sie.'],
+    galaxy_shaker: [0, 0, 5, 'Das seltenste Zubehör im ganzen Shop.'],
+    advent_nikolaus: [4, 0, 5, 'Gab es nur hinter Tür 6 im Adventskalender.'],
+    advent_zimtstern: [0, 3, 5, 'Zimtstern als Riegel, nur zur Weihnachtszeit.'],
+    advent_lebkuchen: [0, 5, 5, 'Whey mit Lebkuchen-Geschmack.'],
+    advent_gluehwein: [0, 0, 5, 'Warm, würzig und ohne Alkohol.'],
+    advent_christkind: [0, 0, 5, 'Das seltenste Stück im Adventskalender.'],
+  };
+  const ITEM_STATS = ['Koffein-Schub', 'Eiweiß', 'Gönn-Faktor'];
+  function openItemInfo(f) {
+    const info = ITEM_INFO[f.key] || [0, 0, 3, ''];
+    const rar = RARITY[f.rarity] || RARITY.common;
+    const bar = (v) => `<span class="ii-bar" aria-hidden="true">${[1, 2, 3, 4, 5].map((n) => `<i class="${n <= v ? 'on' : ''}"></i>`).join('')}</span><span class="sr-only">${v} von 5</span>`;
+    const origin = f.exclusive ? `Nur im ${f.exclusive}` : `Im Shop für ${f.price} Token`;
+    openDialog(`<div class="item-info r-${f.rarity}">
+        <div class="ii-hero">${coldCan(f)}</div>
+        <h2>${esc(f.name)}</h2>
+        <p class="ii-tags"><span class="rarity-tag r-${f.rarity}">${esc(rar.name)}</span><span class="ii-kind">${esc(ITEM_KIND[f.kind || 'can'] || 'Getränk')}</span></p>
+        ${info[3] ? `<p class="ii-text">${esc(info[3])}</p>` : ''}
+        <dl class="ii-stats">${ITEM_STATS.map((s, i) => `<div><dt>${s}</dt><dd>${bar(info[i])}</dd></div>`).join('')}</dl>
+        <dl class="ii-facts">
+          <div><dt>Seltenheit</dt><dd>Stufe ${rar.rank + 1} von 7</dd></div>
+          <div><dt>Herkunft</dt><dd>${esc(origin)}</dd></div>
+          ${f.boughtAt ? `<div><dt>Im Kühlschrank seit</dt><dd>${esc(fmtDate(String(f.boughtAt).slice(0, 10), { day: '2-digit', month: '2-digit', year: 'numeric' }))}</dd></div>` : ''}
+        </dl>
+        <p class="muted small">Spielwerte, keine Nährwertangaben.</p>
+      </div>
+      <div class="dialog-actions"><button type="button" class="btn-primary" data-close>Schließen</button></div>`, async () => true);
+    haptic('light');
+  }
+
   async function mountFridge(root, opts) {
     const query = opts.userId ? `?userId=${opts.userId}` : '';
     let shop;
@@ -8985,7 +9054,7 @@
     const flavor = (k) => shop.flavors.find((f) => f.key === k);
     // rarest first; within a rarity in the order they were bought. Fills from the top left, row by row.
     const cans = shop.items
-      .map((i) => ({ ...flavor(i.flavor), boughtId: i.id }))
+      .map((i) => ({ ...flavor(i.flavor), boughtId: i.id, boughtAt: i.boughtAt }))
       .filter((f) => f.key)
       .sort((a, b) => RARITY[b.rarity].rank - RARITY[a.rarity].rank || a.boughtId - b.boughtId);
     const perShelf = matchMedia('(max-width: 720px)').matches ? 5 : 6;
@@ -9007,7 +9076,7 @@
           <div class="fridge-light" aria-hidden="true"></div>
           ${cans.length ? '' : `<div class="fridge-empty-fx" aria-hidden="true">${cobweb('tl')}${cobweb('tr')}<span class="fly f1">${flySvg}</span><span class="fly f2">${flySvg}</span></div>`}
           ${Array.from({ length: shelves }, (_, s) => `<div class="shelf">${cans.slice(s * perShelf, (s + 1) * perShelf)
-            .map((f, i) => `<span class="shelf-can" style="--i:${s * perShelf + i}" title="${esc(f.name)} · ${esc(RARITY[f.rarity].name)}">${coldCan(f)}<span class="sr-only">${esc(f.name)}, ${esc(RARITY[f.rarity].name)}</span></span>`).join('')}</div>`).join('')}
+            .map((f, i) => `<button type="button" class="shelf-can" data-item="${s * perShelf + i}" style="--i:${s * perShelf + i}" title="${esc(f.name)} · ${esc(RARITY[f.rarity].name)}">${coldCan(f)}<span class="sr-only">${esc(f.name)}, ${esc(RARITY[f.rarity].name)}</span></button>`).join('')}</div>`).join('')}
           ${cans.length ? '' : `<p class="fridge-empty">${opts.coach ? 'Noch leer – dein Klient hat sich noch nichts gegönnt.' : 'Noch leer. Im <a href="' + opts.base + '/shop">Shop</a> tauschst du Token gegen Dosen.'}</p>`}
         </section>
       </div>
@@ -9019,6 +9088,7 @@
           ${reduce ? '' : '<button type="button" class="btn-ghost btn-sm" data-replay>↻ Nochmal reingleiten</button>'}
         </span>
       </div>`;
+    root.querySelectorAll('.shelf-can[data-item]').forEach((b) => b.addEventListener('click', () => openItemInfo(cans[+b.dataset.item])));
     const emptyBtn = root.querySelector('[data-empty-fridge]');
     if (emptyBtn) emptyBtn.addEventListener('click', async () => {
       if (!confirm('Test-Kühlschrank leeren?')) return;

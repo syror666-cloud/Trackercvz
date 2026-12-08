@@ -3154,3 +3154,26 @@ html.design-club .copy-day > span:first-child { color: var(--sand); }
   .adv-leaf, .advent-sheet, .advent-shade { transition: none; }
   .adv-door.today .adv-leaf::before, .at-mini i.t { animation: none; }
 }
+
+/* fridge: tap an item for its info card */
+button.shelf-can { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button.shelf-can:focus-visible { outline: 2px solid var(--accent, #3a8ee8); outline-offset: 3px; border-radius: 8px; }
+button.shelf-can:active .can-body { transform: scale(0.94); transition: transform 0.12s ease; }
+dialog:has(.item-info) { width: min(400px, calc(100vw - 32px)); }
+.item-info { text-align: center; }
+.ii-hero { display: flex; justify-content: center; padding: 6px 0 10px; }
+.ii-hero::before { content: none; }
+.ii-hero .cold-can { width: 64px; height: 136px; }
+.item-info h2 { margin: 0 0 8px; }
+.ii-tags { display: flex; justify-content: center; align-items: center; gap: 8px; margin: 0 0 12px; }
+.ii-kind { font-size: 0.82rem; color: var(--muted, #5d6f7b); }
+.ii-text { margin: 0 auto 16px; max-width: 30ch; }
+.ii-stats, .ii-facts { margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--rar) 9%, transparent); text-align: left; }
+.ii-stats > div, .ii-facts > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 5px 0; }
+.ii-stats dt, .ii-facts dt { font-weight: 600; font-size: 0.9rem; }
+.ii-stats dd, .ii-facts dd { margin: 0; font-size: 0.9rem; text-align: right; }
+.ii-facts { background: none; border: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
+.ii-bar { display: inline-flex; gap: 4px; }
+.ii-bar i { width: 18px; height: 8px; border-radius: 4px; background: color-mix(in srgb, currentColor 14%, transparent); }
+.ii-bar i.on { background: var(--rar); }
+.item-info.r-common .ii-bar i.on { background: var(--rar-dark); }
