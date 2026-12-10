@@ -506,6 +506,15 @@
   // of them (newest first); once dismissed it does not come back on any device.
   const CHANGELOG = [
     {
+      id: '2026-12-passkeys', date: 'Dezember 2026',
+      client: [
+        ['👆', 'Anmelden mit Biometrie', 'Melde dich mit Face ID, Touch ID oder Fingerabdruck an statt mit Passwort. Einrichten unter Konto, direkt auf deinem Handy.'],
+      ],
+      coach: [
+        ['👆', 'Anmelden mit Biometrie', 'Melde dich mit Face ID, Touch ID oder Fingerabdruck an statt mit Passwort. Einrichten unter Konto, direkt auf deinem Handy.'],
+      ],
+    },
+    {
       id: '2026-12-fridge-info', date: 'Dezember 2026',
       client: [
         ['🥤', 'Kühlschrank-Info', 'Tipp auf einen Gegenstand im Kühlschrank zeigt eine kurze Übersicht: Seltenheit, Koffein-Schub, Eiweiß, Gönn-Faktor und woher er stammt.'],
@@ -1324,12 +1333,14 @@
           <p class="muted small">Ändere dein Passwort regelmäßig und nutze es nirgendwo sonst.</p>
           <button type="button" class="btn-secondary" data-password>Passwort ändern</button>
         </section>
+        <section class="card" id="passkey-card"></section>
         <section class="card" id="twofa-card"></section>
         ${me.role === 'coach' ? '<section class="card" id="prefs-card"></section>' : ''}
       </div>`);
     if (me.role === 'coach') mountPrefsCard(document.getElementById('prefs-card'));
     mountEmailCard(document.getElementById('email-card'));
     mountTwoFactorCard(document.getElementById('twofa-card'));
+    mountPasskeyCard(document.getElementById('passkey-card'));
     const pv = document.getElementById('profile-vitrine');
     if (pv) api('GET', '/api/achievements').then((d) => {
       pv.innerHTML = `${FAME_DEFS}<h2 style="margin-bottom:8px">Vitrine</h2>
@@ -1419,6 +1430,7 @@
           <div class="field"><label for="p">Passwort</label>
             <input id="p" name="password" type="password" autocomplete="current-password" required></div>
           <button class="btn-primary btn-block" type="submit">Anmelden</button>
+          <button class="btn-secondary btn-block login-bio" type="button" data-bio hidden></button>
           <p class="error" hidden></p>
           <p class="small login-forgot" hidden><button type="button" class="link-btn" data-forgot>Passwort vergessen?</button></p>
           <p class="small login-legal"><a href="/datenschutz">Datenschutz</a> · <a href="/impressum">Impressum</a></p>
@@ -1431,6 +1443,38 @@
       if (!cfg.passwordReset || !f) return;
       f.hidden = false;
       f.querySelector('[data-forgot]').addEventListener('click', () => openForgotDialog(form.username.value.trim()));
+    });
+    const bioBtn = form.querySelector('[data-bio]');
+    canUseBiometrics().then((ok) => {
+      if (!ok || !bioBtn.isConnected) return;
+      bioBtn.textContent = `Mit ${bioName()} anmelden`;
+      bioBtn.hidden = false;
+      // set up on this device before: the quick way first
+      if (pkFlag() && !prefillUser) {
+        bioBtn.className = 'btn-primary btn-block login-bio first';
+        const submit = form.querySelector('[type=submit]');
+        submit.className = 'btn-secondary btn-block';
+        submit.before(bioBtn);
+      }
+    });
+    bioBtn.addEventListener('click', async () => {
+      const errEl = form.querySelector('.error');
+      errEl.hidden = true;
+      bioBtn.disabled = true;
+      try {
+        me = await loginWithPasskey();
+        whatsNewChecked = false;
+        applyPrefs(me.prefs);
+        route();
+        setTimeout(maybeShowWhatsNew, 450);
+      } catch (err) {
+        if (!(err && err.name === 'NotAllowedError')) {
+          errEl.textContent = bioError(err);
+          errEl.hidden = false;
+        }
+      } finally {
+        bioBtn.disabled = false;
+      }
     });
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -1452,6 +1496,145 @@
     });
   }
 
+
+  // ---- Biometric sign-in (passkeys): Face ID, Touch ID, fingerprint, Windows Hello ----
+  const PK_FLAG = 'sot-passkey';
+  const bufToB64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const b64uToBuf = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
+  /** What the biometric check is called on this device. */
+  function bioName() {
+    const ua = navigator.userAgent;
+    if (IS_IOS) return 'Face ID';
+    if (/Macintosh/.test(ua)) return 'Touch ID';
+    if (/Android/.test(ua)) return 'Fingerabdruck';
+    if (/Windows/.test(ua)) return 'Windows Hello';
+    return 'Biometrie';
+  }
+  function deviceName() {
+    const ua = navigator.userAgent;
+    if (/iPad/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'iPad';
+    if (/iPhone/.test(ua)) return 'iPhone';
+    if (/Macintosh/.test(ua)) return 'Mac';
+    if (/Android/.test(ua)) return 'Android-Handy';
+    if (/Windows/.test(ua)) return 'Windows-PC';
+    return 'Gerät';
+  }
+  let bioAvailable = null;
+  /** true when this device can sign in with a built-in biometric/PIN authenticator. */
+  async function canUseBiometrics() {
+    if (bioAvailable !== null) return bioAvailable;
+    try {
+      bioAvailable = Boolean(window.PublicKeyCredential && window.isSecureContext
+        && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable());
+    } catch {
+      bioAvailable = false;
+    }
+    return bioAvailable;
+  }
+  const pkFlag = (v) => {
+    try {
+      if (v === undefined) return localStorage.getItem(PK_FLAG) === '1';
+      if (v) localStorage.setItem(PK_FLAG, '1');
+      else localStorage.removeItem(PK_FLAG);
+    } catch { /* private mode: only the button style changes */ }
+    return false;
+  };
+  function bioError(err) {
+    if (err && err.name === 'NotAllowedError') return 'Abgebrochen.';
+    if (err && err.name === 'InvalidStateError') return 'Dieses Gerät ist schon eingerichtet.';
+    return err && err.status ? err.message : `${bioName()} hat gerade nicht geklappt. Bitte noch einmal versuchen.`;
+  }
+
+  /** Login with the device: challenge → biometric check → signed answer → session. */
+  async function loginWithPasskey() {
+    const o = await api('POST', '/api/login/passkey/options');
+    const cred = await navigator.credentials.get({
+      publicKey: { challenge: b64uToBuf(o.challenge), rpId: o.rpId, userVerification: o.userVerification, allowCredentials: [], timeout: o.timeout },
+    });
+    const r = cred.response;
+    const res = await api('POST', '/api/login/passkey', {
+      id: cred.id,
+      clientDataJSON: bufToB64u(r.clientDataJSON),
+      authenticatorData: bufToB64u(r.authenticatorData),
+      signature: bufToB64u(r.signature),
+      userHandle: r.userHandle ? bufToB64u(r.userHandle) : null,
+    });
+    pkFlag(true);
+    return res.user;
+  }
+
+  /** Account: set up this device for biometric sign-in, list and remove devices. */
+  async function mountPasskeyCard(root) {
+    if (!root) return;
+    let st;
+    try {
+      st = await api('GET', '/api/me/passkeys');
+    } catch {
+      root.hidden = true;
+      return;
+    }
+    const supported = await canUseBiometrics();
+    const name = bioName();
+    const draw = () => {
+      const list = st.passkeys;
+      root.innerHTML = `
+        <div class="row-between"><h2>👆 Anmelden mit ${esc(name)}</h2><span class="badge ${list.length ? 'good' : ''}">${list.length ? 'an' : 'aus'}</span></div>
+        <p class="muted small">Melde dich ohne Passwort an: Dein Gerät prüft Gesicht, Fingerabdruck oder Geräte-Code. Dein Gesicht oder Fingerabdruck verlässt dabei nie das Gerät, StayOnTrack bekommt nur einen digitalen Schlüssel.</p>
+        ${list.length ? `<ul class="pk-list">${list.map((p) => `<li>
+            <div><strong>${esc(p.name)}</strong><span class="muted small">Eingerichtet am ${esc(fmtDate(p.createdAt.slice(0, 10), { day: '2-digit', month: '2-digit', year: 'numeric' }))}${p.lastUsedAt ? ` · zuletzt genutzt am ${esc(fmtDate(p.lastUsedAt.slice(0, 10), { day: '2-digit', month: '2-digit', year: 'numeric' }))}` : ''}</span></div>
+            <button type="button" class="btn-ghost btn-sm danger-text" data-pk-del="${p.id}" aria-label="${esc(p.name)} entfernen">Entfernen</button></li>`).join('')}</ul>` : ''}
+        ${supported
+          ? `<button type="button" class="${list.length ? 'btn-secondary' : 'btn-primary'}" data-pk-add>${list.length ? 'Weiteres Gerät einrichten' : 'Dieses Gerät einrichten'}</button>`
+          : '<p class="small muted">Auf diesem Gerät oder in diesem Browser nicht verfügbar. Richte es am besten direkt auf deinem Handy ein.</p>'}`;
+      const add = root.querySelector('[data-pk-add]');
+      if (add) add.addEventListener('click', setup);
+      root.querySelectorAll('[data-pk-del]').forEach((b) => b.addEventListener('click', async () => {
+        if (!confirm(`${b.closest('li').querySelector('strong').textContent} entfernen? Auf diesem Gerät meldest du dich dann wieder mit Passwort an.`)) return;
+        try {
+          st = await api('DELETE', `/api/me/passkeys/${b.dataset.pkDel}`);
+          if (!st.passkeys.length) pkFlag(false);
+          draw();
+          toast('Entfernt');
+        } catch (err) {
+          toast(err.message, true);
+        }
+      }));
+    };
+    function setup() {
+      openDialog(`<h2>Anmelden mit ${esc(name)}</h2>
+        <p class="muted small" style="margin-top:-6px">Zur Sicherheit noch einmal dein Passwort. Danach fragt dein Gerät nach ${esc(name)}.</p>
+        <div class="field"><label for="pk-pw">Passwort</label><input id="pk-pw" name="password" type="password" autocomplete="current-password" required></div>
+        <div class="field"><label for="pk-name">Name für dieses Gerät</label><input id="pk-name" name="devname" maxlength="40" value="${esc(deviceName())}"></div>
+        <div class="dialog-actions"><button type="button" class="btn-secondary" data-close>Abbrechen</button><button type="submit" class="btn-primary">Weiter</button></div>`,
+      async (f) => {
+        const o = await api('POST', '/api/me/passkeys/options', { password: f.password.value });
+        let cred;
+        try {
+          cred = await navigator.credentials.create({
+            publicKey: {
+              ...o,
+              challenge: b64uToBuf(o.challenge),
+              user: { ...o.user, id: b64uToBuf(o.user.id) },
+              excludeCredentials: o.excludeCredentials.map((c) => ({ ...c, id: b64uToBuf(c.id) })),
+            },
+          });
+        } catch (err) {
+          throw new Error(bioError(err));
+        }
+        st = await api('POST', '/api/me/passkeys', {
+          id: cred.id,
+          clientDataJSON: bufToB64u(cred.response.clientDataJSON),
+          attestationObject: bufToB64u(cred.response.attestationObject),
+          name: f.devname.value.trim(),
+        });
+        pkFlag(true);
+        haptic('success');
+        toast(`Fertig: Ab jetzt meldest du dich mit ${name} an.`);
+        draw();
+      });
+    }
+    draw();
+  }
 
   // ---- Two-factor sign-in (Authy, Google Authenticator, …) ----
   const AUTH_APPS = 'Authy, Google Authenticator, Microsoft Authenticator, 1Password oder die Passwörter-App auf dem iPhone';

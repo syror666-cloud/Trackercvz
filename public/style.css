@@ -3177,3 +3177,11 @@ dialog:has(.item-info) { width: min(400px, calc(100vw - 32px)); }
 .ii-bar i { width: 18px; height: 8px; border-radius: 4px; background: color-mix(in srgb, currentColor 14%, transparent); }
 .ii-bar i.on { background: var(--rar); }
 .item-info.r-common .ii-bar i.on { background: var(--rar-dark); }
+
+/* biometric sign-in (passkeys) */
+.login-bio { margin-top: 10px; }
+.pk-list { list-style: none; margin: 4px 0 14px; padding: 0; }
+.pk-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid color-mix(in srgb, currentColor 10%, transparent); }
+.pk-list li:last-child { border-bottom: 1px solid color-mix(in srgb, currentColor 10%, transparent); }
+.pk-list li > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.login-bio.first { margin: 0 0 10px; }

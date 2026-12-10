@@ -310,6 +310,20 @@ CREATE TABLE IF NOT EXISTS food_favorites (
   UNIQUE (client_id, name, brand)
 );
 
+-- Biometric sign-in (passkeys / WebAuthn): only the public key of the device, never biometric data.
+CREATE TABLE IF NOT EXISTS passkeys (
+  id            INTEGER PRIMARY KEY,
+  user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  cred_id       TEXT NOT NULL UNIQUE,
+  public_key    TEXT NOT NULL,
+  alg           INTEGER NOT NULL,
+  sign_count    INTEGER NOT NULL DEFAULT 0,
+  name          TEXT NOT NULL DEFAULT 'Gerät',
+  created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  last_used_at  TEXT
+);
+CREATE INDEX IF NOT EXISTS passkeys_user ON passkeys(user_id);
+
 -- Advent calendar: opened doors per person and year, with what they gave (tokens, one-time fridge item).
 CREATE TABLE IF NOT EXISTS advent_doors (
   user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

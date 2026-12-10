@@ -473,3 +473,54 @@ test('advent: card on the home screen, door opens with its gift, a future door s
     delete process.env.ADVENT_TODAY;
   }
 });
+
+test('biometrics: set up a passkey under Konto, then sign in with it instead of the password', { skip }, async () => {
+  // WebAuthn needs a domain (not an IP address) and a secure context: localhost is both
+  const local = base.replace('127.0.0.1', 'localhost');
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  // a virtual fingerprint sensor that always says "yes, that's the owner"
+  const cdp = await ctx.newCDPSession(page);
+  await cdp.send('WebAuthn.enable');
+  await cdp.send('WebAuthn.addVirtualAuthenticator', { options: {
+    protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true,
+  } });
+  await page.goto(local);
+  await page.fill('input[name=username]', 'max');
+  await page.fill('input[name=password]', 'maxpass123');
+  await page.click('#login-form button[type=submit]');
+  await page.waitForSelector('#app:not([data-loading="1"])');
+  await dismissOverlays(page);
+  await page.goto(`${local}/#/account`);
+  await page.click('[data-pk-add]');
+  await page.fill('dialog[open] input[name=password]', 'maxpass123');
+  await page.fill('dialog[open] input[name=devname]', 'Testhandy');
+  await page.click('dialog[open] [type=submit]');
+  await page.waitForSelector('.pk-list li:has-text("Testhandy")');
+
+  // signed out: the biometric button is the main way in now
+  await ctx.clearCookies();
+  await page.goto(local);
+  await page.waitForSelector('[data-bio]:not([hidden])');
+  assert.ok(await page.locator('[data-bio].btn-primary').count());
+  await page.click('[data-bio]');
+  await page.waitForSelector('#app:not([data-loading="1"])');
+  await page.waitForFunction(() => !document.getElementById('login-form'));
+  const who = await page.evaluate(() => fetch('/api/me').then((r) => r.json()));
+  assert.equal(who.user.username, 'max');
+
+  // removed again: the passkey no longer gets anyone in
+  await page.goto(`${local}/#/account`);
+  await dismissOverlays(page);
+  page.once('dialog', (d) => d.accept());
+  await page.click('[data-pk-del]');
+  await page.waitForSelector('.pk-list', { state: 'detached' });
+  await ctx.clearCookies();
+  await page.goto(local);
+  await page.click('[data-bio]');
+  await page.waitForSelector('#login-form .error:not([hidden])');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

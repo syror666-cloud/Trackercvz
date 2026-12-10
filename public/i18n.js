@@ -1071,6 +1071,25 @@ Warm, würzig und ohne Alkohol.|Warm, spiced and alcohol-free.|Caliente, especia
 Das seltenste Stück im Adventskalender.|The rarest piece in the advent calendar.|La pieza más rara del calendario de Adviento.|Il pezzo più raro del calendario dell'Avvento.
 Kühlschrank-Info|Fridge info|Info de la nevera|Info del frigo
 Tipp auf einen Gegenstand im Kühlschrank zeigt eine kurze Übersicht: Seltenheit, Koffein-Schub, Eiweiß, Gönn-Faktor und woher er stammt.|Tap an item in the fridge for a short overview: rarity, caffeine kick, protein, treat factor and where it came from.|Toca un objeto de la nevera para ver un resumen: rareza, subidón de cafeína, proteína, factor capricho y de dónde viene.|Tocca un oggetto nel frigo per una breve scheda: rarità, carica di caffeina, proteine, fattore sfizio e da dove viene.
+Fingerabdruck|fingerprint|huella dactilar|impronta digitale
+Biometrie|biometrics|biometría|biometria
+Gerät|Device|Dispositivo|Dispositivo
+Android-Handy|Android phone|Móvil Android|Telefono Android
+Windows-PC|Windows PC|PC con Windows|PC Windows
+Abgebrochen.|Cancelled.|Cancelado.|Annullato.
+Entfernt|Removed|Eliminado|Rimosso
+Dieses Gerät ist schon eingerichtet.|This device is already set up.|Este dispositivo ya está configurado.|Questo dispositivo è già configurato.
+Melde dich ohne Passwort an: Dein Gerät prüft Gesicht, Fingerabdruck oder Geräte-Code. Dein Gesicht oder Fingerabdruck verlässt dabei nie das Gerät, StayOnTrack bekommt nur einen digitalen Schlüssel.|Sign in without a password: your device checks your face, fingerprint or device passcode. Your face or fingerprint never leaves the device; StayOnTrack only gets a digital key.|Inicia sesión sin contraseña: tu dispositivo comprueba tu cara, huella o código. Tu cara o huella nunca salen del dispositivo; StayOnTrack solo recibe una clave digital.|Accedi senza password: il dispositivo verifica volto, impronta o codice. Volto e impronta non lasciano mai il dispositivo; StayOnTrack riceve solo una chiave digitale.
+Weiteres Gerät einrichten|Set up another device|Configurar otro dispositivo|Configura un altro dispositivo
+Dieses Gerät einrichten|Set up this device|Configurar este dispositivo|Configura questo dispositivo
+Auf diesem Gerät oder in diesem Browser nicht verfügbar. Richte es am besten direkt auf deinem Handy ein.|Not available on this device or in this browser. Best set it up directly on your phone.|No disponible en este dispositivo o navegador. Configúralo directamente en tu móvil.|Non disponibile su questo dispositivo o browser. Configuralo direttamente sul telefono.
+Name für dieses Gerät|Name for this device|Nombre de este dispositivo|Nome di questo dispositivo
+Die Anmeldung mit Biometrie hat nicht geklappt. Melde dich mit deinem Passwort an.|Signing in with biometrics didn't work. Sign in with your password.|El inicio de sesión biométrico no funcionó. Inicia sesión con tu contraseña.|L'accesso biometrico non è riuscito. Accedi con la password.
+Du hast schon 10 Geräte eingerichtet. Entferne zuerst eines.|You've already set up 10 devices. Remove one first.|Ya has configurado 10 dispositivos. Elimina uno primero.|Hai già configurato 10 dispositivi. Rimuovine prima uno.
+Das Gerät konnte nicht eingerichtet werden. Bitte noch einmal versuchen.|The device couldn't be set up. Please try again.|No se pudo configurar el dispositivo. Inténtalo de nuevo.|Non è stato possibile configurare il dispositivo. Riprova.
+Anmeldung nicht möglich|Sign-in not possible|No es posible iniciar sesión|Accesso non possibile
+Anmelden mit Biometrie|Biometric sign-in|Inicio de sesión biométrico|Accesso biometrico
+Melde dich mit Face ID, Touch ID oder Fingerabdruck an statt mit Passwort. Einrichten unter Konto, direkt auf deinem Handy.|Sign in with Face ID, Touch ID or your fingerprint instead of a password. Set it up under Account, right on your phone.|Inicia sesión con Face ID, Touch ID o tu huella en lugar de la contraseña. Configúralo en Cuenta, directamente en tu móvil.|Accedi con Face ID, Touch ID o impronta invece della password. Configuralo in Account, direttamente sul telefono.
 heute|today|hoy|oggi
 gestern|yesterday|ayer|ieri
 noch nie|never|nunca|mai
@@ -1095,6 +1114,12 @@ noch nie|never|nunca|mai
     'Tage in Folge': { en: 'days in a row', es: 'días seguidos', it: 'giorni di fila' },
   };
   const W = (de, en, es, it) => ({ de, en, es, it });
+  // names of the biometric check (sign-in with passkeys)
+  const BIO = {
+    en: { Fingerabdruck: 'fingerprint', Biometrie: 'biometrics' },
+    es: { Fingerabdruck: 'huella dactilar', Biometrie: 'biometría' },
+    it: { Fingerabdruck: 'impronta digitale', Biometrie: 'biometria' },
+  };
   const word = (lang, key) => (lang === 'de' ? key : (UNITS[key] || DICT.get(key) || {})[lang] || key);
   // (translate() is hoisted below and also handles patterns for longer parts)
   // Dynamic texts: [pattern, { en, es, it } as functions of the match]
@@ -1185,6 +1210,13 @@ noch nie|never|nunca|mai
     [/^Stufe (\d+) von (\d+)$/, W(0, (m) => `Level ${m[1]} of ${m[2]}`, (m) => `Nivel ${m[1]} de ${m[2]}`, (m) => `Livello ${m[1]} di ${m[2]}`)],
     [/^Im Shop für (\d+) Token$/, W(0, (m) => `In the shop for ${m[1]} tokens`, (m) => `En la tienda por ${m[1]} tokens`, (m) => `Nel negozio per ${m[1]} token`)],
     [/^(\d) von 5$/, W(0, (m) => `${m[1]} of 5`, (m) => `${m[1]} de 5`, (m) => `${m[1]} su 5`)],
+    [/^Mit (Face ID|Touch ID|Fingerabdruck|Windows Hello|Biometrie) anmelden$/, W(0, (m) => `Sign in with ${BIO.en[m[1]] || m[1]}`, (m) => `Entrar con ${BIO.es[m[1]] || m[1]}`, (m) => `Accedi con ${BIO.it[m[1]] || m[1]}`)],
+    [/^👆 Anmelden mit (.+)$/, W(0, (m) => `👆 Sign in with ${BIO.en[m[1]] || m[1]}`, (m) => `👆 Entrar con ${BIO.es[m[1]] || m[1]}`, (m) => `👆 Accedi con ${BIO.it[m[1]] || m[1]}`)],
+    [/^Anmelden mit (Face ID|Touch ID|Fingerabdruck|Windows Hello|Biometrie)$/, W(0, (m) => `Sign in with ${BIO.en[m[1]] || m[1]}`, (m) => `Entrar con ${BIO.es[m[1]] || m[1]}`, (m) => `Accedi con ${BIO.it[m[1]] || m[1]}`)],
+    [/^Zur Sicherheit noch einmal dein Passwort\. Danach fragt dein Gerät nach (.+)\.$/, W(0, (m) => `For security, your password once more. Then your device asks for ${BIO.en[m[1]] || m[1]}.`, (m) => `Por seguridad, tu contraseña otra vez. Después tu dispositivo pedirá ${BIO.es[m[1]] || m[1]}.`, (m) => `Per sicurezza, ancora la password. Poi il dispositivo chiederà ${BIO.it[m[1]] || m[1]}.`)],
+    [/^Fertig: Ab jetzt meldest du dich mit (.+) an\.$/, W(0, (m) => `Done: from now on you sign in with ${BIO.en[m[1]] || m[1]}.`, (m) => `Listo: a partir de ahora entras con ${BIO.es[m[1]] || m[1]}.`, (m) => `Fatto: d'ora in poi accedi con ${BIO.it[m[1]] || m[1]}.`)],
+    [/^(.+) hat gerade nicht geklappt\. Bitte noch einmal versuchen\.$/, W(0, (m) => `${BIO.en[m[1]] || m[1]} didn't work just now. Please try again.`, (m) => `${BIO.es[m[1]] || m[1]} no ha funcionado. Inténtalo de nuevo.`, (m) => `${BIO.it[m[1]] || m[1]} non ha funzionato. Riprova.`)],
+    [/^Eingerichtet am ([\d.]+)( · zuletzt genutzt am ([\d.]+))?$/, W(0, (m) => `Set up on ${m[1]}${m[3] ? ` · last used on ${m[3]}` : ''}`, (m) => `Configurado el ${m[1]}${m[3] ? ` · último uso el ${m[3]}` : ''}`, (m) => `Configurato il ${m[1]}${m[3] ? ` · ultimo uso il ${m[3]}` : ''}`)],
     [/^Noch (\d+) Token$/, W(0, (m) => `${m[1]} more tokens`, (m) => `Faltan ${m[1]} tokens`, (m) => `Ancora ${m[1]} token`)],
     [/^(\d+) Token verdient$/, W(0, (m) => `${m[1]} tokens earned`, (m) => `${m[1]} tokens ganados`, (m) => `${m[1]} token guadagnati`)],
     [/^\(je (\d) Token\)$/, W(0, (m) => `(${m[1]} token${m[1] === '1' ? '' : 's'} each)`, (m) => `(${m[1]} token${m[1] === '1' ? '' : 's'} c/u)`, (m) => `(${m[1]} token l'una)`)],

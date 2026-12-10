@@ -28,6 +28,7 @@ const { feedbackRoutes } = require('./feedback');
 const { designVoteRoutes, DESIGN_CHOICES } = require('./design-vote');
 const { adventRoutes } = require('./advent');
 const { createTwoFactor } = require('./twofa');
+const { createPasskeys } = require('./passkeys');
 const { privacyRoutes } = require('./privacy');
 const { createReminders, adminRoutes } = require('./admin');
 const { metricsModule, CATEGORIES } = require('./metrics');
@@ -661,6 +662,7 @@ function createApp({ db, publicDir, secureCookies = false, trustProxy = false, n
   mailer = mailer || createMailer({});
   let reports; // created further down, once nutrition exists
   const twoFactor = createTwoFactor({ db });
+  const passkeys = createPasskeys({ db });
   const mail = emailAuth({
     db, HttpError, readBody, requireUser, requireCoach, clientIp, validatePassword, startSession, twoFactor,
     mailer, appUrl,
@@ -704,6 +706,59 @@ function createApp({ db, publicDir, secureCookies = false, trustProxy = false, n
       const out = { user: startSession(ctx, u) };
       if (r.how === 'recovery') out.recoveryUsed = twoFactor.status(u.id).recoveryLeft;
       return out;
+    }],
+
+    // ---- biometric sign-in (passkeys): Face ID, Touch ID, fingerprint ----
+    ['POST', /^\/api\/login\/passkey\/options$/, async (ctx) => {
+      const keys = [[`ip:${clientIp(ctx.req)}`, LOGIN_MAX_ATTEMPTS]];
+      checkLoginRate(keys);
+      const origin = requestOrigin(ctx.req);
+      if (!origin) throw new HttpError(400, 'Anmeldung nicht möglich');
+      return passkeys.loginOptions(origin);
+    }],
+
+    ['POST', /^\/api\/login\/passkey$/, async (ctx) => {
+      const keys = [[`ip:${clientIp(ctx.req)}`, LOGIN_MAX_ATTEMPTS]];
+      checkLoginRate(keys);
+      const body = await readBody(ctx.req);
+      let userId;
+      try {
+        userId = passkeys.login(requestOrigin(ctx.req), body || {});
+      } catch {
+        recordLoginFailure(keys);
+        throw new HttpError(401, 'Die Anmeldung mit Biometrie hat nicht geklappt. Melde dich mit deinem Passwort an.');
+      }
+      const u = q.userById.get(userId);
+      if (!u) throw new HttpError(401, 'Die Anmeldung mit Biometrie hat nicht geklappt. Melde dich mit deinem Passwort an.');
+      return { user: startSession(ctx, u) };
+    }],
+
+    ['GET', /^\/api\/me\/passkeys$/, async (ctx) => passkeys.status(requireUser(ctx).id)],
+
+    ['POST', /^\/api\/me\/passkeys\/options$/, async (ctx) => {
+      const u = requireUser(ctx);
+      const { password } = await readBody(ctx.req);
+      if (typeof password !== 'string' || !verifyPassword(password, u.password_hash)) throw new HttpError(400, 'Passwort ist falsch');
+      const opts = passkeys.registrationOptions(u, requestOrigin(ctx.req));
+      if (!opts) throw new HttpError(409, 'Du hast schon 10 Geräte eingerichtet. Entferne zuerst eines.');
+      return opts;
+    }],
+
+    ['POST', /^\/api\/me\/passkeys$/, async (ctx) => {
+      const u = requireUser(ctx);
+      const body = await readBody(ctx.req);
+      try {
+        passkeys.register(u, requestOrigin(ctx.req), body || {});
+      } catch {
+        throw new HttpError(400, 'Das Gerät konnte nicht eingerichtet werden. Bitte noch einmal versuchen.');
+      }
+      return passkeys.status(u.id);
+    }],
+
+    ['DELETE', /^\/api\/me\/passkeys\/(\d+)$/, async (ctx, [, id]) => {
+      const u = requireUser(ctx);
+      if (!passkeys.remove(u.id, Number(id))) throw new HttpError(404, 'Nicht gefunden');
+      return passkeys.status(u.id);
     }],
 
     // ---- two-factor sign-in: set up, confirm, recovery codes, switch off ----
