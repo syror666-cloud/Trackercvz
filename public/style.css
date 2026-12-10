@@ -3240,3 +3240,5 @@ dialog:has(.item-info) { width: min(400px, calc(100vw - 32px)); }
   .sp-trail, .sp-ping { opacity: 0; }
   .splash.out { transition: opacity 0.25s ease; --sp-hole: 0px; }
 }
+/* advent: while the reward sheet is open, the tab bar takes no taps (and steps back visually) */
+body.adv-sheet-open #nav { pointer-events: none; visibility: hidden; }

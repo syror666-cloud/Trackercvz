@@ -447,8 +447,19 @@ test('advent: card on the home screen, door opens with its gift, a future door s
     await page.waitForSelector('#adv-sheet:not([hidden])');
     assert.match(await page.textContent('#adv-sheet'), /Ultra Nikolaus/);
     assert.match(await page.textContent('#adv-sheet'), /\+2 Token/);
+    // the sheet sits above the tab bar: a tap on "Schön" must not reach a tab underneath
+    await page.waitForTimeout(600);
+    const top = await page.evaluate(() => {
+      const b = document.querySelector('[data-adv-close]').getBoundingClientRect();
+      const el = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+      return { onButton: Boolean(el && el.closest('[data-adv-close]')), inBody: document.getElementById('adv-sheet').parentNode === document.body,
+        navTaps: getComputedStyle(document.getElementById('nav')).pointerEvents };
+    });
+    assert.deepEqual(top, { onButton: true, inBody: true, navTaps: 'none' });
     await page.click('[data-adv-close]');
     await page.waitForSelector('#adv-sheet[hidden]', { state: 'attached' });
+    assert.equal(page.url().endsWith('#/advent'), true);
+    assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('nav')).pointerEvents), 'auto');
     assert.ok(await page.locator('.adv-door[data-day="6"].open').count());
     // door 9 is tomorrow and stays shut
     await page.click('.adv-door[data-day="9"]');

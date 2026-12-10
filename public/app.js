@@ -5475,6 +5475,14 @@
     const extra = document.getElementById('adv-extra');
     const sheet = document.getElementById('adv-sheet');
     const shade = document.getElementById('adv-shade');
+    // the sheet lives directly in <body>, above the tab bar: on iPhones a tap on "Schön" otherwise reached the
+    // tab underneath (e.g. Admin), because the tab bar is its own layer outside the page content
+    document.body.append(shade, sheet);
+    onCleanup(() => {
+      shade.remove();
+      sheet.remove();
+      document.body.classList.remove('adv-sheet-open');
+    });
     const byDay = () => new Map(s.doors.map((d) => [d.day, d]));
 
     const doorHtml = (day, cls) => {
@@ -5500,6 +5508,7 @@
         if (!sheet.classList.contains('on')) {
           sheet.hidden = true;
           shade.hidden = true;
+          document.body.classList.remove('adv-sheet-open');
         }
       }, reduced ? 0 : 350);
     };
@@ -5518,6 +5527,7 @@
         </div>`;
       sheet.hidden = false;
       shade.hidden = false;
+      document.body.classList.add('adv-sheet-open');
       requestAnimationFrame(() => {
         sheet.classList.add('on');
         shade.classList.add('on');
