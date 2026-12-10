@@ -535,3 +535,35 @@ test('biometrics: set up a passkey under Konto, then sign in with it instead of 
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('chat: coach note leaves the home screen once the chat is open; Zugestellt → Gesehen under my last message', { skip }, async () => {
+  const maxId = db.prepare("SELECT id FROM users WHERE username = 'max'").get().id;
+  const coach = await loginAs('coach', 'coachpass123', { width: 390, height: 844 });
+  const coachSend = (body) => coach.page.evaluate(([id, b]) => fetch(`/api/messages?userId=${id}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ body: b }),
+  }).then((r) => r.status), [maxId, body]);
+  assert.equal(await coachSend('Stark heute, weiter so!'), 201);
+
+  const { page, errors } = await loginAs('max', 'maxpass123', { width: 390, height: 844 });
+  await page.waitForSelector('[data-coach-note]:has-text("Stark heute")');
+  await page.click('[data-coach-note]');
+  await page.waitForSelector('.msg.theirs:has-text("Stark heute")');
+  // back on the home screen the note is gone
+  await page.goto(`${base}/#/`);
+  await page.waitForSelector('#app:not([data-loading="1"])');
+  await page.waitForTimeout(800);
+  assert.equal(await page.locator('[data-coach-note]').count(), 0);
+
+  // reply: "Zugestellt" until the coach opens the chat, then "Gesehen"
+  await page.goto(`${base}/#/chat`);
+  await page.fill('.chat-form textarea', 'Danke, mach ich!');
+  await page.click('.chat-form button[type=submit]');
+  await page.waitForSelector('.msg-status[data-state="sent"]:has-text("Zugestellt")');
+  await coach.page.evaluate((id) => fetch(`/api/messages?userId=${id}`).then((r) => r.json()), maxId);
+  await page.waitForSelector('.msg-status[data-state="seen"]:has-text("Gesehen")', { timeout: 12000 });
+  // the coach replies: the status line disappears (the newest message is not mine anymore)
+  assert.equal(await coachSend('👍'), 201);
+  await page.waitForSelector('.msg.theirs:has-text("👍")', { timeout: 12000 });
+  assert.equal(await page.locator('.msg-status').count(), 0);
+  assert.deepEqual(errors, []);
+});

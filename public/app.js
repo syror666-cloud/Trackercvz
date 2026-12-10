@@ -506,6 +506,15 @@
   // of them (newest first); once dismissed it does not come back on any device.
   const CHANGELOG = [
     {
+      id: '2026-12-chat-seen', date: 'Dezember 2026',
+      client: [
+        ['👀', 'Gesehen im Chat', 'Unter deiner letzten Nachricht siehst du jetzt „Zugestellt“ und, sobald dein Coach sie gelesen hat, „Gesehen“. Die Coach-Nachricht auf der Startseite verschwindet, sobald du den Chat geöffnet hast.'],
+      ],
+      coach: [
+        ['👀', 'Gesehen im Chat', 'Unter deiner letzten Nachricht an einen Klienten steht „Zugestellt“ bzw. „Gesehen“, sobald er den Chat geöffnet hat.'],
+      ],
+    },
+    {
       id: '2026-12-launch', date: 'Dezember 2026',
       client: [
         ['✨', 'Neuer Startbildschirm', 'Beim Öffnen der App läuft der Punkt im Logo eine Runde auf seiner Bahn, dann öffnet sich die App kreisförmig aus dem Logo. Auf dem iPhone gibt es dafür jetzt auch ein passendes Startbild statt einer leeren Fläche.'],
@@ -3444,6 +3453,7 @@
     let lastId = 0;
     let stopped = false;
     let scrolledOnce = false;
+    let seen = null; // { id, readAt } of my newest message
 
     const timeOf = (iso) => new Date(iso).toLocaleTimeString((window.I18N ? I18N.locale : 'de-DE'), { hour: '2-digit', minute: '2-digit' });
     const dayOf = (iso) => {
@@ -3468,14 +3478,56 @@
           return `${sep}<div class="msg ${m.mine ? 'mine' : 'theirs'}${m.pending ? ' pending' : ''}">${esc(m.body)}<time>${m.pending ? '⏳ wartet auf Netz' : timeOf(m.createdAt)}</time></div>`;
         })
         .join('');
+      drawStatus();
       if (nearBottom || !scrolledOnce) log.scrollTop = log.scrollHeight;
       scrolledOnce = true;
     }
 
+    /** Instagram-style line under my last message: Zugestellt → Gesehen (only while it is the newest message). */
+    function seenText(iso) {
+      const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+      if (mins < 1) return 'Gesehen';
+      if (mins < 60) return `Gesehen vor ${mins} Min.`;
+      const at = new Date(iso);
+      const local = `${at.getFullYear()}-${pad2(at.getMonth() + 1)}-${pad2(at.getDate())}`;
+      const diff = daysBetween(local, todayStr());
+      if (diff === 0) return `Gesehen um ${timeOf(iso)}`;
+      if (diff === 1) return `Gesehen gestern um ${timeOf(iso)}`;
+      return `Gesehen am ${fmtDate(local, { day: '2-digit', month: '2-digit' })}`;
+    }
+    function drawStatus() {
+      let el = log.querySelector('.msg-status');
+      const last = messages[messages.length - 1];
+      if (!last || !last.mine || last.pending || !seen || seen.id !== last.id) {
+        if (el) el.remove();
+        return;
+      }
+      const state = seen.readAt ? 'seen' : 'sent';
+      const text = seen.readAt ? seenText(seen.readAt) : 'Zugestellt';
+      if (!el) {
+        el = document.createElement('div');
+        el.className = 'msg-status';
+        el.setAttribute('aria-live', 'polite');
+        log.append(el);
+      }
+      if (el.dataset.state !== state || el.textContent !== text) {
+        if (el.dataset.state && el.dataset.state !== state) {
+          el.classList.remove('flip');
+          void el.offsetWidth;
+          el.classList.add('flip');
+        }
+        el.dataset.state = state;
+        el.textContent = text;
+      }
+    }
+
     async function load() {
       try {
-        const { messages: fresh } = await api('GET', `/api/messages${query}${query ? '&' : '?'}after=${lastId}`);
+        const r = await api('GET', `/api/messages${query}${query ? '&' : '?'}after=${lastId}`);
+        const fresh = r.messages;
         if (stopped) return;
+        if (r.seen !== undefined) seen = r.seen;
+        if (!fresh.length && lastId) drawStatus(); // "Gesehen" can change without new messages
         if (fresh.length || !lastId) {
           messages = messages.concat(fresh);
           if (fresh.length) lastId = fresh[fresh.length - 1].id;
@@ -8862,10 +8914,12 @@
     const when = at.toDateString() === new Date().toDateString()
       ? at.toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit' })
       : at.toLocaleDateString(LOC(), { weekday: 'short', day: 'numeric', month: 'short' });
-    root.innerHTML = `<a class="coach-note" href="#/chat">
+    root.innerHTML = `<a class="coach-note" href="#/chat" data-coach-note>
       <span class="cn-avatar" aria-hidden="true">${esc((note.coachName || 'C').trim().charAt(0).toUpperCase())}</span>
       <span class="cn-body"><small><span>Dein Coach</span> · ${esc(when)}</small><span class="cn-text">${esc(note.body)}</span></span>
     </a>`;
+    // opening the chat marks it read: the note is gone when you come back
+    root.querySelector('[data-coach-note]').addEventListener('click', () => (root.innerHTML = ''));
   }
   // ---------- appearance & language (per person, cached for the next start) ----------
   const PREFS_KEY = 'sot-prefs';

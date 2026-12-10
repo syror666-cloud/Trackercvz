@@ -439,6 +439,8 @@ function createApp({ db, publicDir, secureCookies = false, trustProxy = false, n
        ORDER BY lm.id IS NULL, lm.id DESC, u.display_name COLLATE NOCASE`
     ),
     insertMessage: db.prepare('INSERT INTO messages (client_id, sender_id, body) VALUES (?, ?, ?)'),
+    // my newest message in a chat and whether the other side has seen it ("Zugestellt" / "Gesehen")
+    lastMine: db.prepare('SELECT id, read_at FROM messages WHERE client_id = ? AND sender_id = ? ORDER BY id DESC LIMIT 1'),
     markRead: db.prepare(
       `UPDATE messages SET read_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
        WHERE client_id = ? AND sender_id <> ? AND read_at IS NULL`
@@ -1259,6 +1261,10 @@ function createApp({ db, publicDir, secureCookies = false, trustProxy = false, n
           senderName: m.sender_name,
           mine: m.sender_id === u.id,
         })),
+        seen: (() => {
+          const last = q.lastMine.get(c.id, u.id);
+          return last ? { id: last.id, readAt: last.read_at || null } : null;
+        })(),
       };
     }],
 

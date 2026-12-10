@@ -3242,3 +3242,10 @@ dialog:has(.item-info) { width: min(400px, calc(100vw - 32px)); }
 }
 /* advent: while the reward sheet is open, the tab bar takes no taps (and steps back visually) */
 body.adv-sheet-open #nav { pointer-events: none; visibility: hidden; }
+
+/* chat: "Zugestellt" / "Gesehen" under my newest message (Instagram style) */
+.msg-status { align-self: flex-end; margin: -2px 4px 0 0; font-size: 0.72rem; font-weight: 500; color: var(--muted); letter-spacing: 0.01em; }
+.msg-status[data-state="seen"] { color: var(--text); opacity: 0.75; }
+.msg-status.flip { animation: msg-status-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1); }
+@keyframes msg-status-in { from { opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) { .msg-status.flip { animation: none; } }

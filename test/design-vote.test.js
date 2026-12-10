@@ -72,7 +72,7 @@ test('design vote round 2: votes cleared, announcement again, everyone back on t
   db.close();
 });
 
-test('coach note: the latest coach message of the last week, without marking it read', async (t) => {
+test('coach note: the latest unread coach message of the last week; gone once the chat is opened; seen status', async (t) => {
   const db = openDb(':memory:');
   const coach = createUser(db, { username: 'coach', displayName: 'Thabs', password: 'coachpass123', role: 'coach' });
   const anna = createUser(db, { username: 'anna', displayName: 'Anna', password: 'annapass123', role: 'client' });
@@ -96,4 +96,25 @@ test('coach note: the latest coach message of the last week, without marking it 
   assert.equal(n.body, 'Starke Woche. Heute Beine!');
   assert.equal(n.coachName, 'Thabs');
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM messages WHERE read_at IS NOT NULL').get().n, 0);
+
+  // the coach sees "Zugestellt" for their last message while anna has not opened the chat
+  const msgs = async (cookie, q = '') => (await fetch(`${base}/api/messages${q}`, { headers: { Cookie: cookie } })).json();
+  const send = (cookie, body, q = '') => fetch(`${base}/api/messages${q}`, { method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: JSON.stringify({ body }) });
+  const coachMsgId = db.prepare("SELECT id FROM messages WHERE body = 'Starke Woche. Heute Beine!'").get().id;
+  // (the coach opening the chat marks anna's "Danke!" read, not his own message)
+  let c = await msgs(cc, `?userId=${anna}`);
+  assert.deepEqual(c.seen, { id: coachMsgId, readAt: null });
+  // anna opens the chat: the note is gone and the coach sees "Gesehen"
+  const a = await msgs(ca);
+  assert.ok(a.seen && a.seen.readAt, 'anna\'s own "Danke!" was seen by the coach');
+  assert.equal((await (await note(ca)).json()).note, null);
+  c = await msgs(cc, `?userId=${anna}`);
+  assert.equal(c.seen.id, coachMsgId);
+  assert.ok(c.seen.readAt);
+  // a new message from anna: "Zugestellt" until the coach looks
+  assert.equal((await send(ca, 'Mach ich')).status, 201);
+  const a2 = await msgs(ca);
+  assert.equal(a2.seen.readAt, null);
+  await msgs(cc, `?userId=${anna}`);
+  assert.ok((await msgs(ca)).seen.readAt);
 });

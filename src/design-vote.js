@@ -4,7 +4,7 @@
  * Dashboard helpers for the "club" design (the vote on the design is closed; the votes stay in the
  * database and in the personal data export).
  *
- *  GET   /api/coach-note   client: the coach's latest message of the last 7 days (for the dashboard; doesn't mark it read)
+ *  GET   /api/coach-note   client: the coach's latest UNREAD message of the last 7 days (for the dashboard; gone once the chat was opened)
  */
 
 const CHOICES = ['club', 'classic'];
@@ -12,7 +12,8 @@ const CHOICES = ['club', 'classic'];
 function designVoteRoutes({ db, HttpError, requireUser }) {
   const q = {
     coachNote: db.prepare(`SELECT m.body, m.created_at, s.display_name FROM messages m JOIN users s ON s.id = m.sender_id
-      WHERE m.client_id = ? AND s.role = 'coach' AND m.created_at >= strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-7 days')
+      WHERE m.client_id = ? AND s.role = 'coach' AND m.read_at IS NULL
+        AND m.created_at >= strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-7 days')
       ORDER BY m.id DESC LIMIT 1`),
   };
   const requireClient = (ctx) => {
