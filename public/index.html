@@ -7,6 +7,31 @@
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#002941" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-title" content="StayOnTrack">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <!-- SPLASH-IMAGES -->
+  <link rel="apple-touch-startup-image" href="/splash/iphone-440x956@3.png" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="/splash/iphone-402x874@3.png" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="/splash/iphone-420x912@3.png" media="(device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="/splash/iphone-430x932@3.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="/splash/iphone-393x852@3.png" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="/splash/iphone-428x926@3.png" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="/splash/iphone-390x844@3.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="/splash/iphone-375x812@3.png" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="/splash/iphone-414x896@3.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="/splash/iphone-414x896@2.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="/splash/iphone-375x667@2.png" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="/splash/iphone-414x736@3.png" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="/splash/ipad-1032x1376@2.png" media="(device-width: 1032px) and (device-height: 1376px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="/splash/ipad-1024x1366@2.png" media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="/splash/ipad-834x1210@2.png" media="(device-width: 834px) and (device-height: 1210px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="/splash/ipad-834x1194@2.png" media="(device-width: 834px) and (device-height: 1194px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="/splash/ipad-820x1180@2.png" media="(device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="/splash/ipad-834x1112@2.png" media="(device-width: 834px) and (device-height: 1112px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="/splash/ipad-810x1080@2.png" media="(device-width: 810px) and (device-height: 1080px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="/splash/ipad-768x1024@2.png" media="(device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="/splash/ipad-744x1133@2.png" media="(device-width: 744px) and (device-height: 1133px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+  <!-- /SPLASH-IMAGES -->
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/logo.svg" type="image/svg+xml">
   <link rel="alternate icon" href="/favicon.png" type="image/png">
@@ -15,9 +40,26 @@
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
+  <!-- Start screen on a cold start: frame 0 is identical to the native launch image (iOS startup image,
+       Android manifest colour), then the dot runs a lap on the track and the app is revealed through the logo. -->
   <div id="splash" class="splash" role="status" aria-label="StayOnTrack lädt">
-    <svg class="logo-mark splash-logo" viewBox="0 0 64 64" aria-hidden="true"><rect class="lm-tile" width="64" height="64" rx="18"/><circle cx="32" cy="32" r="17" fill="none" stroke-width="7" stroke-linecap="round" stroke-dasharray="86.04 106.81" transform="rotate(-10 32 32)" class="lm-ring"/><circle cx="44.02" cy="19.98" r="5.2" class="lm-dot"/></svg>
-    <span class="splash-bar"><i></i></span>
+    <div class="sp-aurora" aria-hidden="true"></div>
+    <svg class="sp-lanes" viewBox="0 0 400 400" aria-hidden="true">
+      <circle cx="200" cy="200" r="104" pathLength="100"/>
+      <circle cx="200" cy="200" r="138" pathLength="100"/>
+      <circle class="sp-lane-dash" cx="200" cy="200" r="172" pathLength="100"/>
+    </svg>
+    <svg class="logo-mark splash-logo" viewBox="0 0 64 64" aria-hidden="true">
+      <rect class="lm-tile" width="64" height="64" rx="18"/>
+      <circle cx="32" cy="32" r="17" fill="none" stroke-width="7" stroke-linecap="round" stroke-dasharray="86.04 106.81" transform="rotate(-10 32 32)" class="lm-ring"/>
+      <g class="sp-orbit">
+        <circle class="sp-trail" cx="32" cy="32" r="17" fill="none" stroke-width="7" stroke-linecap="round" pathLength="100" stroke-dasharray="22 78" transform="rotate(236 32 32)"/>
+        <circle cx="44.02" cy="19.98" r="5.2" class="lm-dot"/>
+      </g>
+      <circle class="sp-ping" cx="44.02" cy="19.98" r="5.2"/>
+    </svg>
+    <div class="sp-word" aria-hidden="true"><span style="--i:0">S</span><span style="--i:1">t</span><span style="--i:2">a</span><span style="--i:3">y</span><span style="--i:4" class="on">O</span><span style="--i:5" class="on">n</span><span style="--i:6">T</span><span style="--i:7">r</span><span style="--i:8">a</span><span style="--i:9">c</span><span style="--i:10">k</span></div>
+    <div class="sp-load" aria-hidden="true"><i></i></div>
   </div>
   <header class="topbar" id="topbar" hidden>
     <a class="brand" href="#/">

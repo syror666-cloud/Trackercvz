@@ -964,21 +964,7 @@ h2 .cat, h3 .cat { position: relative; top: -2px; }
   .inbox-chat .chat { height: calc(100dvh - 200px); }
 }
 
-/* ---- Start screen: logo while the app loads ---- */
-.splash {
-  position: fixed; inset: 0; z-index: 500;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px;
-  background: var(--bg);
-  transition: opacity 0.35s ease, visibility 0.35s;
-}
-.splash.hide { opacity: 0; visibility: hidden; }
-.splash img {
-  width: 132px; height: 132px; border-radius: 30px;
-  box-shadow: 0 18px 50px rgba(0, 41, 65, 0.22);
-  animation: splash-in 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.2) both, splash-breathe 2.4s ease-in-out 0.6s infinite;
-}
-.splash-bar { width: 56px; height: 3px; border-radius: 3px; background: var(--line); overflow: hidden; }
-.splash-bar i { display: block; width: 40%; height: 100%; background: var(--accent); border-radius: 3px; animation: splash-bar 1.1s ease-in-out infinite; }
+/* ---- Start screen: see the "Start screen (cold start)" block further down ---- */
 @keyframes splash-in { from { opacity: 0; transform: scale(0.86); } to { opacity: 1; transform: scale(1); } }
 @keyframes splash-breathe { 50% { transform: scale(1.035); } }
 @keyframes splash-bar { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
@@ -990,7 +976,7 @@ h2 .cat, h3 .cat { position: relative; top: -2px; }
 .page-loading span::after { content: ''; position: absolute; inset: 0; width: 40%; background: var(--accent); border-radius: 3px; animation: splash-bar 1.1s ease-in-out infinite; }
 #nutrition .page-loading, #checkin-body .page-loading { min-height: 30vh; }
 @media (prefers-reduced-motion: reduce) {
-  .splash img, .page-loading img, .splash-bar i, .page-loading span::after { animation: none; }
+  .page-loading img, .page-loading span::after { animation: none; }
 }
 
 /* ---- Coach: goals panel behind "Ziele ändern" ---- */
@@ -1405,13 +1391,6 @@ dialog.whats-new[open] { animation: fame-pop 0.4s cubic-bezier(0.2, 1.2, 0.4, 1)
 .lm-dot { fill: var(--lm-dot); }
 .brand .logo-mark { width: 38px; height: 38px; }
 .brand span { font-weight: 500; letter-spacing: -0.02em; }
-.splash-logo {
-  width: 120px; height: 120px; border-radius: 34px;
-  box-shadow: 0 18px 50px rgba(0, 41, 65, 0.22);
-  animation: splash-in 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.2) both, splash-breathe 2.4s ease-in-out 0.6s infinite;
-}
-.splash-logo .lm-ring { stroke-dashoffset: 86; animation: lm-draw 1s cubic-bezier(0.4, 0, 0.2, 1) 0.15s forwards; }
-.splash-logo .lm-dot { transform-box: fill-box; transform-origin: center; transform: scale(0); animation: lm-dot 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) 0.95s forwards; }
 @keyframes lm-draw { to { stroke-dashoffset: 0; } }
 @keyframes lm-dot { to { transform: scale(1); } }
 .page-loading .logo-mark { width: 44px; height: 44px; animation: splash-breathe 1.6s ease-in-out infinite; }
@@ -1419,10 +1398,6 @@ dialog.whats-new[open] { animation: fame-pop 0.4s cubic-bezier(0.2, 1.2, 0.4, 1)
 .login-logo .logo-mark { width: 72px; height: 72px; }
 .login-wordmark { font: 400 2.2rem/1 var(--font-display); letter-spacing: -0.04em; }
 .login-wordmark b { font-weight: 400; color: var(--accent-display); }
-@media (prefers-reduced-motion: reduce) {
-  .splash-logo .lm-ring { animation: none; stroke-dashoffset: 0; }
-  .splash-logo .lm-dot { animation: none; transform: none; }
-}
 
 /* ==========================================================================
    Settings: language, appearance, Liquid Glass
@@ -3185,3 +3160,83 @@ dialog:has(.item-info) { width: min(400px, calc(100vw - 32px)); }
 .pk-list li:last-child { border-bottom: 1px solid color-mix(in srgb, currentColor 10%, transparent); }
 .pk-list li > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .login-bio.first { margin: 0 0 10px; }
+
+/* ==========================================================================
+   Start screen (cold start)
+   Frame 0 = the native launch image: navy ground, logo exactly in the middle. Then the light comes up,
+   the lanes of a running track draw in around the logo, the coral dot runs one lap on the ring with a
+   trail, lands with a ping, and the wordmark rises letter by letter. On leaving, the app is revealed
+   through a widening circle from the logo. Always the dark brand colours, whatever the app theme.
+   ========================================================================== */
+@property --sp-hole { syntax: '<length>'; inherits: false; initial-value: 0px; }
+.splash {
+  --sp-bg: #061520; --sp-tile: #0d3f5e; --sp-ring: #cfeaf4; --sp-dot: #ff7b7b; --sp-sand: #dcc7a3;
+  position: fixed; inset: 0; z-index: 500; overflow: hidden;
+  background: var(--sp-bg); color: #eef3f6;
+}
+.splash > * { position: absolute; left: 50%; top: 50%; }
+/* soft light behind the logo, slowly turning */
+.sp-aurora {
+  width: 150vmax; height: 150vmax; margin: -75vmax 0 0 -75vmax;
+  background:
+    radial-gradient(closest-side, rgba(61, 140, 186, 0.30), transparent 62%),
+    conic-gradient(from 20deg, transparent 0 18%, rgba(255, 123, 123, 0.10) 26%, transparent 36% 62%, rgba(220, 199, 163, 0.09) 72%, transparent 82%);
+  opacity: 0; animation: sp-fade 1s ease-out 0.05s forwards, sp-spin 26s linear infinite;
+}
+/* lanes of a running track */
+.sp-lanes { width: 400px; height: 400px; margin: -200px 0 0 -200px; overflow: visible; }
+.sp-lanes circle { fill: none; stroke: rgba(207, 234, 244, 0.13); stroke-width: 1; stroke-dasharray: 100 100; stroke-dashoffset: 100; transform-origin: 200px 200px; transform: rotate(-135deg); animation: sp-draw 1.1s cubic-bezier(0.5, 0, 0.2, 1) forwards; }
+.sp-lanes circle:nth-child(1) { animation-delay: 0.12s; stroke: rgba(207, 234, 244, 0.16); }
+.sp-lanes circle:nth-child(2) { animation-delay: 0.22s; }
+.sp-lanes .sp-lane-dash { stroke-dasharray: 0.6 2.4; stroke-dashoffset: 0; stroke-width: 1.5; opacity: 0; stroke: rgba(220, 199, 163, 0.35); animation: sp-fade 0.8s ease-out 0.4s forwards, sp-spin-slow 40s linear infinite; }
+/* the logo: frame 0 is the native launch image */
+.splash-logo {
+  width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 34px; overflow: visible;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(207, 234, 244, 0.06);
+  animation: sp-bump 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) 1.02s;
+}
+.splash-logo .lm-tile { fill: var(--sp-tile); }
+.splash-logo .lm-ring { stroke: var(--sp-ring); }
+.splash-logo .lm-dot { fill: var(--sp-dot); }
+.sp-orbit { transform-origin: 32px 32px; animation: sp-lap 2.8s cubic-bezier(0.65, 0, 0.25, 1) 0.18s infinite; }
+.sp-trail { stroke: var(--sp-dot); opacity: 0; animation: sp-trail 2.8s ease-in-out 0.18s infinite; }
+.sp-ping { fill: none; stroke: var(--sp-dot); stroke-width: 1.4; opacity: 0; transform-box: fill-box; transform-origin: center; animation: sp-ping 2.8s ease-out 0.18s infinite; }
+/* wordmark */
+.sp-word {
+  margin-top: 92px; transform: translateX(-50%); white-space: nowrap;
+  font: 400 1.9rem/1 var(--font-display); letter-spacing: -0.04em;
+}
+.sp-word span { display: inline-block; opacity: 0; transform: translateY(12px); filter: blur(6px); animation: sp-rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) calc(0.42s + var(--i) * 0.035s) forwards; }
+.sp-word .on { color: var(--sp-sand); }
+/* only when loading takes a while: a fine moving line at the bottom */
+.sp-load { top: auto; bottom: calc(48px + env(safe-area-inset-bottom)); width: 64px; height: 2px; margin-left: -32px; border-radius: 2px; background: rgba(207, 234, 244, 0.12); overflow: hidden; opacity: 0; animation: sp-fade 0.4s ease 1.6s forwards; }
+.sp-load i { display: block; width: 40%; height: 100%; border-radius: 2px; background: var(--sp-sand); animation: splash-bar 1.1s ease-in-out infinite; }
+/* leaving: the app appears through a growing circle from the logo */
+.splash.out {
+  pointer-events: none; --sp-hole: 78vmax; opacity: 0;
+  transition: --sp-hole 0.62s cubic-bezier(0.55, 0, 0.3, 1), opacity 0.15s ease 0.55s;
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent var(--sp-hole), #000 calc(var(--sp-hole) + 22px));
+  mask-image: radial-gradient(circle at 50% 50%, transparent var(--sp-hole), #000 calc(var(--sp-hole) + 22px));
+}
+.splash.out .splash-logo { transition: transform 0.5s cubic-bezier(0.5, 0, 0.75, 0), opacity 0.35s ease 0.1s; transform: scale(1.18); opacity: 0; }
+.splash.out .sp-word { transition: opacity 0.25s ease, transform 0.4s ease; opacity: 0; transform: translate(-50%, 8px); }
+.splash.out .sp-load { display: none; }
+.splash.hide { opacity: 0; visibility: hidden; transition: opacity 0.3s ease, visibility 0.3s; }
+
+@keyframes sp-fade { to { opacity: 1; } }
+@keyframes sp-spin { to { transform: rotate(360deg); } }
+@keyframes sp-spin-slow { from { transform: rotate(-135deg); } to { transform: rotate(225deg); } }
+@keyframes sp-draw { to { stroke-dashoffset: 0; } }
+@keyframes sp-rise { to { opacity: 1; transform: none; filter: none; } }
+/* one lap in the first third, then rest; repeats only while the app is still loading */
+@keyframes sp-lap { 0% { transform: rotate(0deg); } 30%, 100% { transform: rotate(360deg); } }
+@keyframes sp-trail { 0% { opacity: 0; } 6% { opacity: 0.55; } 24% { opacity: 0.4; } 31%, 100% { opacity: 0; } }
+@keyframes sp-ping { 0%, 29% { opacity: 0; transform: scale(1); } 30% { opacity: 0.8; transform: scale(1); } 52%, 100% { opacity: 0; transform: scale(3.2); } }
+@keyframes sp-bump { 40% { transform: scale(1.045); } }
+@media (prefers-reduced-motion: reduce) {
+  .splash *, .splash *::before { animation: none !important; }
+  .sp-aurora, .sp-word span, .sp-lanes .sp-lane-dash { opacity: 1; transform: none; filter: none; }
+  .sp-lanes circle { stroke-dashoffset: 0; }
+  .sp-trail, .sp-ping { opacity: 0; }
+  .splash.out { transition: opacity 0.25s ease; --sp-hole: 0px; }
+}

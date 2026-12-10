@@ -1090,6 +1090,8 @@ Das Gerät konnte nicht eingerichtet werden. Bitte noch einmal versuchen.|The de
 Anmeldung nicht möglich|Sign-in not possible|No es posible iniciar sesión|Accesso non possibile
 Anmelden mit Biometrie|Biometric sign-in|Inicio de sesión biométrico|Accesso biometrico
 Melde dich mit Face ID, Touch ID oder Fingerabdruck an statt mit Passwort. Einrichten unter Konto, direkt auf deinem Handy.|Sign in with Face ID, Touch ID or your fingerprint instead of a password. Set it up under Account, right on your phone.|Inicia sesión con Face ID, Touch ID o tu huella en lugar de la contraseña. Configúralo en Cuenta, directamente en tu móvil.|Accedi con Face ID, Touch ID o impronta invece della password. Configuralo in Account, direttamente sul telefono.
+Neuer Startbildschirm|New start screen|Nueva pantalla de inicio|Nuova schermata iniziale
+Beim Öffnen der App läuft der Punkt im Logo eine Runde auf seiner Bahn, dann öffnet sich die App kreisförmig aus dem Logo. Auf dem iPhone gibt es dafür jetzt auch ein passendes Startbild statt einer leeren Fläche.|When the app opens, the dot in the logo runs a lap on its track, then the app opens in a circle out of the logo. On the iPhone there's now a matching launch image instead of a blank screen.|Al abrir la app, el punto del logo da una vuelta a su pista y luego la app se abre en círculo desde el logo. En el iPhone ahora hay una imagen de inicio a juego en lugar de una pantalla vacía.|All'apertura dell'app il punto del logo fa un giro sulla sua pista, poi l'app si apre a cerchio dal logo. Su iPhone ora c'è un'immagine di avvio coordinata invece di una schermata vuota.
 heute|today|hoy|oggi
 gestern|yesterday|ayer|ieri
 noch nie|never|nunca|mai

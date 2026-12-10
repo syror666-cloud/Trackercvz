@@ -506,6 +506,15 @@
   // of them (newest first); once dismissed it does not come back on any device.
   const CHANGELOG = [
     {
+      id: '2026-12-launch', date: 'Dezember 2026',
+      client: [
+        ['✨', 'Neuer Startbildschirm', 'Beim Öffnen der App läuft der Punkt im Logo eine Runde auf seiner Bahn, dann öffnet sich die App kreisförmig aus dem Logo. Auf dem iPhone gibt es dafür jetzt auch ein passendes Startbild statt einer leeren Fläche.'],
+      ],
+      coach: [
+        ['✨', 'Neuer Startbildschirm', 'Beim Öffnen der App läuft der Punkt im Logo eine Runde auf seiner Bahn, dann öffnet sich die App kreisförmig aus dem Logo. Auf dem iPhone gibt es dafür jetzt auch ein passendes Startbild statt einer leeren Fläche.'],
+      ],
+    },
+    {
       id: '2026-12-passkeys', date: 'Dezember 2026',
       client: [
         ['👆', 'Anmelden mit Biometrie', 'Melde dich mit Face ID, Touch ID oder Fingerabdruck an statt mit Passwort. Einrichten unter Konto, direkt auf deinem Handy.'],
@@ -1031,12 +1040,24 @@
     }
   }
 
-  /** Start screen with the logo (in index.html) – fades out once the first page is ready. */
+  /**
+   * Start screen (in index.html): once the first page is ready, the app is revealed through a circle from the
+   * logo. On a cold start the dot finishes its first lap first (about 1.2 s after launch, less if loading took
+   * that long anyway); with reduced motion it simply fades.
+   */
+  const SPLASH_MIN_MS = 1200;
   function hideSplash() {
     const splash = document.getElementById('splash');
-    if (!splash) return;
-    splash.classList.add('hide');
-    setTimeout(() => splash.remove(), 400);
+    if (!splash || splash.dataset.leaving) return;
+    splash.dataset.leaving = '1';
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const wait = reduce ? 0 : Math.max(0, SPLASH_MIN_MS - performance.now());
+    setTimeout(() => {
+      // stop the lap where it is; the reveal takes over
+      splash.querySelectorAll('.sp-orbit, .sp-trail, .sp-ping').forEach((el) => (el.style.animationIterationCount = '1'));
+      splash.classList.add('out');
+      setTimeout(() => splash.remove(), reduce ? 300 : 760);
+    }, wait);
   }
 
   /** Placeholder while a page loads: the small pulsing logo instead of an empty page. */
