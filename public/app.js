@@ -506,6 +506,21 @@
   // of them (newest first); once dismissed it does not come back on any device.
   const CHANGELOG = [
     {
+      id: '2026-12-ernaehrung-training', date: 'Dezember 2026',
+      client: [
+        ['🍽️', 'Eine Mahlzeit, mehrere Varianten', 'Unter Strategie → Ernährungsplan kannst du zwischen den Varianten deines Coaches wechseln. Nur deine Auswahl zählt.'],
+        ['🥔', 'Lebensmittel direkt tauschen', 'Tippe im Plan auf „Tauschen“. Die App berechnet eine Portion mit ähnlich vielen Kalorien. Die Makros können abweichen. Du kannst den Tausch zurücksetzen.'],
+        ['💪', 'Dein nächster Schritt', 'Starte ein Training. Bei passenden Vorwerten siehst du unter der Übung einen Vorschlag für Wiederholungen oder Gewicht.'],
+        ['📊', 'Sätze pro Muskelgruppe', 'Unter Training → Trainingshistorie siehst du deine Sätze pro Woche. Jeder Satz zählt einmal für den Hauptmuskel.'],
+      ],
+      coach: [
+        ['🍽️', 'Mahlzeiten mit Alternativen', 'Wähle im Ernährungsplan deines Klienten „+ Alternative hinzufügen“. Nur die gewählte Variante zählt zum Tagesplan.'],
+        ['🥔', 'Direkter Lebensmitteltausch', 'Klienten können Lebensmittel ohne Freigabe bei ähnlichen Kalorien tauschen. Im Plan siehst du, was ersetzt wurde. Die Makros können sich ändern.'],
+        ['💪', 'Progressionsvorschläge', 'Beim Start eines Trainings sehen Klienten unter der Übung passende Vorschläge aus der letzten Einheit. Deine Vorgaben bleiben erhalten.'],
+        ['📊', 'Wochenvolumen im Blick', 'Öffne beim Klienten Training → Trainingshistorie. Dort siehst du die Sätze pro Hauptmuskel und Woche.'],
+      ],
+    },
+    {
       id: '2026-12-chat-seen', date: 'Dezember 2026',
       client: [
         ['👀', 'Gesehen im Chat', 'Unter deiner letzten Nachricht siehst du jetzt „Zugestellt“ und, sobald dein Coach sie gelesen hat, „Gesehen“. Die Coach-Nachricht auf der Startseite verschwindet, sobald du den Chat geöffnet hast.'],
@@ -997,7 +1012,7 @@
         ${missed.length > 1 ? `<p class="muted small" style="margin:0">${missed.length} Updates seit deinem letzten Besuch</p>` : ''}</div>
       <ul class="wn-list">${items.map(([icon, title, text]) => `<li><span class="wn-icon" aria-hidden="true">${icon}</span><div><strong>${esc(title)}</strong><p>${esc(text)}</p></div></li>`).join('')}</ul>
       <div class="wn-actions">
-        ${me.role === 'coach' ? '' : '<button type="button" class="btn-secondary" data-wn-go>Zum Shop</button>'}
+        ${me.role === 'coach' ? '' : '<button type="button" class="btn-secondary" data-wn-go>Zum Ernährungsplan</button>'}
         <button type="button" class="btn-primary" data-wn-ok>Verstanden</button>
       </div>`;
     document.body.appendChild(dlg);
@@ -1009,7 +1024,7 @@
       api('POST', '/api/me/release', { release: RELEASE }).catch(() => {});
       dlg.close();
       dlg.remove();
-      if (go) location.hash = '#/account/fame/shop';
+      if (go) location.hash = '#/strategy/plan';
     };
     dlg.querySelector('[data-wn-ok]').addEventListener('click', () => dismiss(false));
     const go = dlg.querySelector('[data-wn-go]');
