@@ -10,6 +10,6 @@ try {
   if (p.glass) root.classList.add('glass');
   if (p.lang) root.lang = p.lang;
   var dark = root.dataset.theme === 'dark' || (root.dataset.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
-  var bar = club ? (dark ? '#061520' : '#f1e9dc') : (dark ? '#002941' : '#ffffff');
+  var bar = club ? (dark ? '#080f18' : '#f1e9dc') : (dark ? '#002941' : '#ffffff');
   document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) { m.setAttribute('content', bar); });
 } catch (e) {}

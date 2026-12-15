@@ -139,6 +139,8 @@ test('client: food diary – whole day like yesterday, favourite star, own meal 
 test('client: ＋ in the tab bar – search a food, pick the meal, calories on the dashboard', { skip }, async () => {
   const { page, errors } = await loginAs('max', 'maxpass123', { width: 390, height: 844 });
   await page.waitForSelector('#kcal-card:not([hidden])');
+  assert.equal(await page.locator('.pulse-rings .pulse-track').count(), 3);
+  assert.equal(await page.locator('.pulse-macros strong').count(), 3);
   await page.click('[data-quick-add]');
   await page.fill('dialog input[name=q]', 'Skyr');
   await page.locator('dialog .add-food-list li[data-i]').first().click();

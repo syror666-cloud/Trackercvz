@@ -2915,13 +2915,6 @@ html.design-club .today-ring { background: conic-gradient(var(--sand) calc(var(-
    bold numbers, a beige coach card and a floating tab bar. Dark-first.
    ========================================================================== */
 html.design-club h1 { font-weight: 700; letter-spacing: -0.035em; }
-html.design-club[data-theme="dark"] body {
-  background: radial-gradient(120% 70% at 85% -5%, #17405c 0%, #071a28 52%, #040f18 100%) fixed, #040f18;
-}
-html.design-club[data-theme="dark"] .card:not(.entry-sheet) {
-  background: rgba(255, 255, 255, 0.045);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.085);
-}
 html.design-club[data-theme="dark"] :is(.card.feature, .banner, .checkin-card, .plan-summary, .requests-card) {
   background: rgba(255, 255, 255, 0.075);
 }
@@ -2940,25 +2933,7 @@ html.design-club[data-theme="dark"] .topbar::before { background: rgba(4, 15, 24
 .club-hello em { font-style: normal; color: var(--sand-ink); }
 .club-head #streak { margin: 10px 0 0; }
 
-/* calories: hero card + three tiles */
-.kcal-card.ck { background: none !important; box-shadow: none !important; padding: 0; display: grid; gap: 10px; }
-.ck-hero { display: flex; align-items: center; gap: 20px; padding: 18px 20px; border-radius: 22px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); }
-html.design-club[data-theme="dark"] .ck-hero, html.design-club[data-theme="dark"] .ck-tile {
-  background: rgba(255, 255, 255, 0.05); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09);
-}
-.ck-hero .kcal-ring { width: 92px; height: 92px; }
-.ck-hero .kr-track { stroke-width: 11; }
-.ck-hero .kr-fill { stroke-width: 11; }
-.ck-num { min-width: 0; }
-.ck-num strong { display: block; font: 700 2.9rem/1 var(--font-display); letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
-.ck-num > span { display: block; margin-top: 6px; color: var(--muted); font-size: 0.95rem; }
-.ck-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.ck-tile { display: flex; flex-direction: column; gap: 4px; padding: 12px 12px 14px; border-radius: 16px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); min-width: 0; }
-.ck-tile strong { font: 700 1.2rem/1.1 var(--font-display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ck-tile > span { font-size: 0.82rem; color: var(--muted); }
-.ck-bar { display: block; height: 4px; margin-top: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
-html.design-club[data-theme="dark"] .ck-bar { background: rgba(255, 255, 255, 0.1); }
-.ck-bar em { display: block; height: 100%; border-radius: 4px; background: var(--sand); }
+.kcal-card.ck { display: grid; gap: 10px; }
 
 /* the coach's latest message: beige card */
 #coach-note:empty { display: none; }
@@ -3261,3 +3236,139 @@ body.adv-sheet-open #nav { pointer-events: none; visibility: hidden; }
 .muscle-week { display: grid; gap: 14px; margin-bottom: 18px; }
 .muscle-track { height: 7px; margin: 6px 0; background: color-mix(in srgb, currentColor 9%, transparent); border-radius: 8px; }
 .muscle-track div { height: 100%; background: var(--accent); border-radius: inherit; }
+
+/* Daily targets and macro totals */
+html.design-club {
+  --energy: #bc4146;
+  --motion: #04765d;
+  --night: #4759af;
+  --panel: linear-gradient(135deg, var(--surface-2), var(--surface));
+}
+:root.design-club[data-theme="dark"] {
+  --bg: #080f18;
+  --surface: #111d2a;
+  --surface-2: #182735;
+  --muted: #a7b8c8;
+  --border: #253342;
+  --line: #334351;
+  --energy: #ff847b;
+  --motion: #61dfbd;
+  --night: #a2b9ff;
+  --panel: linear-gradient(135deg, #172939, #101c29 76%);
+  --good: #61dfbd;
+}
+html.design-club[data-theme="dark"] body {
+  background: radial-gradient(100% 540px at 85% 0, #12293a, transparent), var(--bg);
+}
+html.design-club[data-theme="dark"] .card:where(:not(.entry-sheet,.feature,.banner,.checkin-card,.plan-summary,.requests-card)) {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+html.design-club :is(.card, .btn-primary, .btn-secondary, .nav) { font-variant-numeric: tabular-nums; }
+html.design-club :is(.btn-primary,.btn-secondary) { font-weight: 600; border-radius: 14px; }
+html.design-club .club-head { margin: 0 0 18px; }
+html.design-club .club-hello em { color: var(--energy); }
+html.design-club .club-head #streak { font-size: .86rem; margin-top: 6px; }
+html.design-club .club-member { font-size: .65rem; }
+html.design-club .card.kcal-card.ck,
+html.design-club .card.coach-pulse:not(.entry-sheet) {
+  background: var(--panel);
+  border-radius: 24px;
+  padding: clamp(14px, 4.5vw, 24px);
+  box-shadow: inset 0 0 0 1px var(--border), 0 12px 26px -16px #0005;
+}
+.pulse-head, .ck .ck-num, .pulse-macros, .coach-pulse {
+  display: flex; align-items: center; justify-content: space-between;
+}
+.pulse-head, .pulse-values span, .design-club .tp-day-num {
+  font: 650 .67rem/1.35 var(--font-body);
+  letter-spacing: .1em; text-transform: uppercase;
+}
+.pulse-head { color: var(--muted); }
+.pulse-head > :first-child { color: var(--text); }
+.pulse-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 5%; margin: 6px 0; }
+.pulse-rings { width: 100%; max-width: 192px; justify-self: center; color: var(--text); }
+.pulse-track { stroke: var(--line); opacity: .58; }
+.pulse-0 { color: var(--energy); }
+.pulse-1 { color: var(--motion); }
+.pulse-2 { color: var(--night); }
+.pulse-values { display: grid; gap: 10px; }
+.pulse-values span { display: block; }
+.pulse-values strong, .pulse-macros strong, .coach-pulse strong {
+  color: var(--text); font: 650 clamp(1.02rem, 5vw, 1.4rem)/1.2 var(--font-display);
+  letter-spacing: -.025em;
+}
+.pulse-values small, .pulse-macros span, .coach-pulse span { color: var(--muted); font-size: .76rem; }
+.ck .ck-num { border-block: 1px solid var(--border); gap: 6px; padding: 10px 0; flex-wrap: wrap; }
+.ck .ck-num strong { font-size: 1.4rem; }
+.ck .ck-num > span { margin: 0 auto 0 0; font-size: .85rem; }
+.ck .ck-num a { color: var(--text); text-decoration: none; padding: 6px 0; font: 600 .85rem var(--font-body); }
+.pulse-macros { margin-top: 4px; align-items: start; }
+.pulse-macros > div, .coach-pulse > * { display: grid; gap: 3px; flex: 1; text-align: center; }
+.pulse-macros > div + div, .coach-pulse > * + * { border-left: 1px solid var(--border); }
+.pulse-macros strong { font-size: 1.05rem; }
+.pulse-macros progress { width: 80%; height: 6px; justify-self: center; accent-color: var(--motion); }
+.coach-pulse { margin-bottom: 20px; }
+.coach-pulse a { text-decoration: none; }
+.coach-pulse strong { font-size: 1.85rem; }
+.design-club .coach-pulse > :nth-child(2) strong { color: var(--motion); }
+.design-club .coach-pulse a strong { color: var(--night); }
+.design-club .all-done { border-left: 3px solid var(--motion); }
+.design-club .all-done strong { color: var(--motion); }
+.design-club .tp-day-num, .design-club .progress-tip strong { color: var(--motion); }
+.design-club .progress-tip { border-color: var(--motion); background: color-mix(in srgb,var(--motion) 7%,transparent); }
+.design-club .tp-view-target { color: var(--night); font-weight: 600; }
+.design-club .tp-view-last { font-size: .8rem; }
+.design-club .muscle-track div { background: linear-gradient(90deg, var(--night), var(--motion)); }
+.design-club .muscle-week { gap: 12px; }
+.design-club .muscle-week p { margin: 0; }
+.design-club .wo-save-bar { border: 1px solid var(--line); box-shadow: 0 -12px 30px -14px #0007; }
+.design-club .wo-list input { scroll-margin-block: 100px 240px; }
+.design-club .advent-teaser { background: var(--surface-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--border); }
+.design-club .at-mini i:not(.t) { background: var(--line); }
+.design-club .at-mini i.o { background: var(--sand-ink); }
+.design-club .at-text span { color: var(--muted); font-size: .83rem; }
+.design-club .at-text strong { font-size: 1rem; }
+.wo-save-bar .rest-auto input[type="checkbox"] { width: 18px; min-width: 18px; height: 18px; min-height: 18px; margin: 0; accent-color: var(--accent); }
+.wo-save-bar .rest-auto { min-height: 28px; }
+.wo-save-bar .rest-idle { gap: 2px 6px; }
+.wo-save-bar .rest-go { font-size: .85rem; min-height: 36px; }
+.wo-save-bar .rest-choices button { min-width: 39px; padding: 4px 6px; }
+@media (min-width: 721px) {
+  .pulse-body { grid-template-columns: 35% 1fr; }
+  .pulse-values { grid-template-columns: repeat(3, 1fr); }
+  .pulse-values strong { display: block; font-size: 1.85rem; }
+}
+@media (max-width: 720px) {
+  html.design-club .nav { padding: 5px 6px; border-radius: 24px; bottom: calc(9px + env(safe-area-inset-bottom)); left: 10px; right: 10px; }
+  html.design-club .nav a { font-size: clamp(.6rem, 2.82vw, .75rem); gap: 4px; padding: 4px 0; min-width: 0; }
+  html.design-club .nav-icon { width: 24px; height: 22px; }
+  html.design-club .nav-icon svg { display: block; width: 22px; height: 22px; }
+  html.design-club .nav a[aria-current="page"] .nav-icon { color: var(--energy); }
+  html.design-club .nav-icon .count { top: -3px; right: -10px; }
+  html.design-club .nav-plus { width: 44px; height: 44px; box-shadow: none; }
+  html.design-club[data-theme="dark"] .nav::before { background: #12202ef2; }
+  html.design-club .wo-save-bar { padding: 8px 12px; gap: 6px; bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .wo-save-bar > button { min-height: 42px; padding: 7px 10px; font-size: .87rem; }
+  .page-head:has(.wo-date) { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 10px; margin-bottom: 16px; }
+  .page-head .wo-date input { min-width: 0; width: 136px; padding: 6px; font-size: .86rem; }
+  .page-head .wo-intro { font-size: .8rem; }
+  .design-club .tp-day-view-head [data-start] { width: 100%; }
+  .design-club .tp-day-view-head .small { margin-block: 4px; }
+  .design-club .tp-view-list li { row-gap: 3px; }
+  .design-club .coach-title { margin-bottom: 16px; }
+  .design-club .coach-title h1 { font-size: clamp(1.3rem, 6vw, 1.7rem); }
+  .design-club #btn-new-client { font-size: .82rem; padding: 8px 12px; }
+}
+
+@media (max-width: 360px) {
+  .pulse-body { gap: 8px; grid-template-columns: 42% 1fr; }
+  .pulse-macros span, .coach-pulse span { font-size: .69rem; }
+  .wo-save-bar .rest-choices { gap: 2px; }
+  .wo-save-bar .rest-choices button { min-width: 35px; padding: 3px; }
+}
+@media (max-height: 620px) {
+  .save-bar.wo-save-bar { position: static; }
+}
+.week-switch { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; text-align: center; }
+.week-switch button { padding: 0; min-height: 44px; font-size: 1.15rem; }

@@ -506,6 +506,17 @@
   // of them (newest first); once dismissed it does not come back on any device.
   const CHANGELOG = [
     {
+      id: '2026-12-performance', date: 'Dezember 2026',
+      client: [
+        ['◉', 'Dein Tag in drei Ringen', 'Im neuen Design siehst du Kalorien, Schritte und Schlaf direkt auf dem Dashboard. Jeder Ring zeigt, wie viel du von deinem Ziel erreicht hast.'],
+        ['💪', 'Mehr Platz fürs Training', 'Im Trainingsplan siehst du die geplanten Sätze pro Tag. Beim Training bleibt mit dem kompakten Pausentimer mehr Platz für deine Werte.'],
+      ],
+      coach: [
+        ['◉', 'Dein Überblick', 'Unter Klienten siehst du auf einen Blick, wie viele heute eingetragen haben und wie viele Nachrichten offen sind.'],
+        ['💪', 'Trainingsumfang', 'Im Trainingsplan deiner Klienten steht die Summe der geplanten Sätze jetzt direkt beim Trainingstag.'],
+      ],
+    },
+    {
       id: '2026-12-ernaehrung-training', date: 'Dezember 2026',
       client: [
         ['🍽️', 'Eine Mahlzeit, mehrere Varianten', 'Unter Strategie → Ernährungsplan kannst du zwischen den Varianten deines Coaches wechseln. Nur deine Auswahl zählt.'],
@@ -1012,7 +1023,7 @@
         ${missed.length > 1 ? `<p class="muted small" style="margin:0">${missed.length} Updates seit deinem letzten Besuch</p>` : ''}</div>
       <ul class="wn-list">${items.map(([icon, title, text]) => `<li><span class="wn-icon" aria-hidden="true">${icon}</span><div><strong>${esc(title)}</strong><p>${esc(text)}</p></div></li>`).join('')}</ul>
       <div class="wn-actions">
-        ${me.role === 'coach' ? '' : '<button type="button" class="btn-secondary" data-wn-go>Zum Ernährungsplan</button>'}
+        ${me.role === 'coach' ? '' : '<button type="button" class="btn-secondary" data-wn-go>Zum Training</button>'}
         <button type="button" class="btn-primary" data-wn-ok>Verstanden</button>
       </div>`;
     document.body.appendChild(dlg);
@@ -1024,7 +1035,7 @@
       api('POST', '/api/me/release', { release: RELEASE }).catch(() => {});
       dlg.close();
       dlg.remove();
-      if (go) location.hash = '#/strategy/plan';
+      if (go) location.hash = '#/training';
     };
     dlg.querySelector('[data-wn-ok]').addEventListener('click', () => dismiss(false));
     const go = dlg.querySelector('[data-wn-go]');
@@ -2296,8 +2307,8 @@
         <div>${eyebrow(todayLong())}<h1>${greeting()}, ${esc(me.displayName.split(' ')[0])}</h1><p class="muted" id="streak"></p></div>
       </div>`}
       ${me.archivedAt ? `<div class="card pause-note" role="status"><span aria-hidden="true">⏸</span><span><strong>Coaching pausiert${me.archiveUntil ? ` bis ${esc(fmtDate(me.archiveUntil, { day: 'numeric', month: 'long' }))}` : ''}</strong><span class="muted small">Erinnerungen sind solange aus. Du kannst weiter eintragen und deinem Coach schreiben.</span></span></div>` : ''}
+      <section class="card kcal-card" id="kcal-card" hidden aria-label="Tagesübersicht"></section>
       <div id="advent-card"></div>
-      <section class="card kcal-card" id="kcal-card" hidden aria-label="Kalorien heute"></section>
       <div id="coach-note"></div>
       <div id="recap-card"></div>
       <div id="workout-resume"></div>
@@ -2586,7 +2597,7 @@
       },
       steps: () => {
         const e = state.entries.find((x) => x.date === todayStr());
-        return { value: e && e.steps !== null && e.steps !== undefined ? e.steps : null, goal: state.goals && state.goals.stepsGoal };
+        return { value: e?.steps ?? null, goal: state.goals?.stepsGoal, sleep: e?.sleep, sleepGoal: state.goals?.sleepGoal };
       },
     });
     mountCoachNote(document.getElementById('coach-note'));
@@ -3732,15 +3743,22 @@
       .join('');
 
     setView(`
-      <div class="page-head">
-        <div>${eyebrow(todayLong())}<h1>Meine Klienten</h1><p class="muted">${clients.length} ${clients.length === 1 ? 'Klient' : 'Klienten'}${archived.length ? ` · ${archived.length} pausiert` : ''}</p></div>
+      <div class="page-head coach-title">
+        <div>${eyebrow(todayLong())}<h1>Meine Klienten</h1></div>
         <button class="btn-primary" id="btn-new-client" type="button">+ Neuer Klient</button>
       </div>
+      <div class="card coach-pulse">
+        <div><strong>${clients.length}</strong><span>Aktiv</span></div>
+        <div><strong>${clients.filter(c => c.lastEntry === todayStr()).length}</strong><span>Heute erfasst</span></div>
+        <a href="#/messages"><strong>${clients.reduce((sum,c) => sum + (c.unreadMessages || 0), 0)}</strong><span>Ungelesen</span></a>
+      </div>
+      ${archived.length ? `<p class="muted small">${archived.length} pausiert</p>` : ''}
+      ${clients.length ? '<div id="attention"></div>' : ''}
+      ${clients.length ? coachDashboard(clients, queue, weightAutomation) : ''}
       ${me.twoFactor ? '' : `<a class="card tfa-nudge" id="tfa-nudge" href="#/account"><span aria-hidden="true">🔐</span><span><strong>Schütze dein Coach-Konto mit Zwei-Faktor-Anmeldung</strong><span class="muted small">Dein Konto ist der Schlüssel zu allen Klientendaten. Mit Authy &amp; Co. in 2 Minuten eingerichtet.</span></span><span class="att-chev" aria-hidden="true">›</span></a>`}
       <div id="advent-card"></div>
       <div id="feedback-card"></div>
-      ${clients.length ? '<div id="attention"></div>' : ''}
-      ${clients.length ? coachDashboard(clients, queue, weightAutomation) : ''}
+      ${clients.length ? '<div class="row-between list-head"><h2>Alle Klienten</h2></div>' : ''}
       ${clients.length ? `<div class="client-list">${cards}</div>` : archived.length ? '<div class="card empty-state"><p>Alle Klienten sind gerade pausiert.</p></div>' : `<div class="card empty-state">
         <p>Noch keine Klienten angelegt.</p>
         <p>Lade deinen ersten Klienten per Link ein – er legt sein Konto selbst an.</p></div>`}
@@ -5383,26 +5401,36 @@
       root.hidden = false;
       root.classList.toggle('ck', isClub());
       if (isClub()) {
-        // new design: hero with the number that matters, three small tiles below
+        // Each ring uses its own goal. Missing values and missing goals stay distinct.
         const st = opts.steps ? opts.steps() : { value: null, goal: null };
-        const tile = (value, label, p) => `<div class="ck-tile"><strong>${value}</strong><span>${label}</span><i class="ck-bar"><em style="width:${Math.round(Math.max(0, Math.min(1, p || 0)) * 100)}%"></em></i></div>`;
-        // against the macro goal; without one, the share of the energy (like the bars in the classic design)
-        const energy = (t.protein || 0) * 4 + (t.carbs || 0) * 4 + (t.fat || 0) * 9;
-        const mp = (k) => (tg[k] ? (t[k] || 0) / tg[k] : energy ? ((t[k] || 0) * (k === 'fat' ? 9 : 4)) / energy : 0);
+        const metrics = [
+          ['Kalorien', t.kcal, target, num(t.kcal), target && (tg.kcalMin && tg.kcalMax ? fmtKcal(tg.kcalMin, tg.kcalMax) : num(target) + ' kcal')],
+          ['Schritte', st.value, st.goal, st.value == null ? '–' : num(st.value), st.goal && num(st.goal)],
+          ['Schlaf', st.sleep, st.sleepGoal, fmtSleep(st.sleep), st.sleepGoal && fmtSleep(st.sleepGoal)],
+        ];
+        const ring = ([, value, goal], i) => {
+          const radius = 68 - i * 15;
+          const fill = goal && value > 0 ? Math.min(value / goal, 1) : 0;
+          const shape = `cx="80" cy="80" r="${radius}" pathLength="100"`;
+          return `<circle ${shape} class="pulse-track"/>${fill ? `<circle ${shape} class="pulse-${i}" stroke="currentColor" stroke-dasharray="${fill * 100} 100" stroke-linecap="round"/>` : ''}`;
+        };
         root.innerHTML = `
-          <div class="ck-hero">
-            <div class="kcal-ring ${over ? 'over' : ''}" role="img" aria-label="${num(t.kcal)} kcal gegessen${target ? ` von ${num(target)}` : ''}">
-              <svg viewBox="0 0 108 108" aria-hidden="true"><circle cx="54" cy="54" r="${R}" class="kr-track"/>
-                <circle cx="54" cy="54" r="${R}" class="kr-fill" stroke-dasharray="${(C * pct).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 54 54)"/></svg>
+          <div class="pulse-head"><span>Heute</span><span>${esc(fmtDate(todayStr(), {weekday:'long',day:'numeric', month:'long'}))}</span></div>
+          <div class="pulse-body">
+            <svg class="pulse-rings" viewBox="0 0 160 160" aria-hidden="true">
+              <g transform="rotate(-90 80 80)" fill="none" stroke-width="10">${metrics.map(ring).join('')}</g>
+              <path d="M56 81h12l7-15 10 29 6-14h13" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+            </svg>
+            <div class="pulse-values">${metrics.map(([label, ,goal,value,limit], i) => `
+              <div class="pulse-${i}"><span>${label}</span><div><strong>${esc(value)}</strong> <small>${goal ? '/ ' + esc(limit) : 'ohne Ziel'}</small></div></div>`).join('')}
             </div>
-            <div class="ck-num">${srcNote}<strong>${num(target ? Math.abs(left) : t.kcal)}</strong>
-              <span><span>${target ? (left >= 0 ? 'kcal frei' : 'kcal drüber') : 'kcal gegessen'}</span> · ${target ? `<span>Ziel</span> ${tg.kcalMin && tg.kcalMax ? esc(fmtKcal(tg.kcalMin, tg.kcalMax).replace(/\s*kcal$/, '')) : num(target)}` : '<span>noch kein Ziel</span>'}</span></div>
           </div>
-          <div class="ck-tiles">
-            ${tile(`${gram(t.protein || 0)} g`, 'Eiweiß', mp('protein'))}
-            ${tile(`${gram(t.carbs || 0)} g`, 'Kohlenh.', mp('carbs'))}
-            ${tile(st.value === null ? '–' : num(st.value), 'Schritte', st.goal && st.value ? st.value / st.goal : 0)}
-          </div>`;
+          <div class="ck-num"><strong>${num(target ? Math.abs(left) : t.kcal)}</strong>
+            <span>${target ? (left >= 0 ? 'kcal frei' : 'kcal drüber') : 'kcal gegessen'}</span>
+            <a href="#/nutrition/diary">Tagebuch →</a></div>
+          ${srcNote}
+          <div class="pulse-macros">${[['protein','Eiweiß'],['carbs','Kohlenhydrate'],['fat','Fett']].map(([key,label]) =>
+            `<div><span>${label}</span><strong>${t[key] == null ? '–' : gram(t[key]) + ' g'}</strong>${tg[key] ? `<progress value="${t[key] || 0}" max="${tg[key]}" aria-label="${label}"></progress>` : ''}</div>`).join('')}</div>`;
         return;
       }
       root.innerHTML = `
@@ -7341,8 +7369,7 @@
         ${doneTodos.map((t) => `<li>✓ ${esc(t.short)}</li>`).join('')}
         ${queue.isWeekend ? '' : '<li class="off">Check-ins ab Samstag</li>'}
       </ul>
-    </section>
-    <div class="row-between list-head"><h2>Alle Klienten</h2></div>`;
+    </section>`;
   }
 
   function showCredentials(name, username, password, after) {
@@ -7535,9 +7562,9 @@
         return;
       }
       bar.innerHTML = `<div class="rest-idle">
-        <button type="button" class="rest-go" data-rest-go>⏱ ${done ? 'Pause vorbei – nächster Satz!' : 'Pause starten'}</button>
+        <button type="button" class="rest-go" data-rest-go>${done ? 'Pause vorbei – nächster Satz!' : 'Pause starten'}</button>
         <div class="rest-choices" role="radiogroup" aria-label="Pausenlänge">${REST_CHOICES.map((s) => `<button type="button" role="radio" aria-checked="${s === dur}" data-rest-dur="${s}">${fmt(s)}</button>`).join('')}</div>
-        <label class="rest-auto"><input type="checkbox" data-rest-auto ${auto ? 'checked' : ''}> nach jedem Satz automatisch</label>
+        <label class="rest-auto"><input type="checkbox" data-rest-auto ${auto ? 'checked' : ''}> Automatisch nach jedem Satz</label>
       </div>`;
       bar.querySelector('[data-rest-go]').addEventListener('click', () => start());
       bar.querySelectorAll('[data-rest-dur]').forEach((b) => b.addEventListener('click', () => {
@@ -8538,15 +8565,16 @@
       const last = data.recent[0];
       const editor = p.updatedBy ? (p.updatedBy.role === 'coach' ? (opts.coach ? 'dir' : 'deinem Coach') : opts.coach ? you : 'dir') : '';
       root.innerHTML = `
-        <div class="page-head"><div>${eyebrow(`${p.splitName} · ${p.days.length} Tage pro Woche`)}<${H}>${opts.coach ? 'Trainingsplan' : 'Dein Trainingsplan'}</${HC}>
+        <div class="page-head"><div>${eyebrow(`${p.splitName} · ${p.days.length} ${p.days.length === 1 ? 'Tag' : 'Tage'} pro Woche`)}<${H}>${opts.coach ? 'Trainingsplan' : 'Dein Trainingsplan'}</${HC}>
           <p class="muted">${last ? `Letztes Training: <strong>${esc(last.dayName)}</strong> · ${esc(relDay(last.date))}` : 'Noch kein Training gespeichert.'}${editor ? ` · zuletzt geändert von ${editor}` : ''}</p></div>
           <button type="button" class="btn-secondary" data-edit>Plan bearbeiten</button></div>
         <div class="tp-overview">${p.days.map((d, i) => {
           const done = data.recent.find((w) => w.dayId === d.id);
+          const sets = d.exercises.reduce((total, e) => total + Number(e.sets), 0);
           return `<section class="card tp-day-view">
             <div class="row-between tp-day-view-head">
               <div><span class="tp-day-num">Tag ${i + 1}</span><h2>${esc(d.name)}</h2>
-                <p class="muted small">${d.exercises.length} Übungen${done ? ` · zuletzt ${esc(relDay(done.date))}` : ''}</p></div>
+                <p class="muted small">${d.exercises.length} ${d.exercises.length === 1 ? 'Übung' : 'Übungen'} · ${sets} ${sets === 1 ? 'Satz' : 'Sätze'}${done ? ` · zuletzt ${esc(relDay(done.date))}` : ''}</p></div>
               ${d.exercises.length ? `<button type="button" class="btn-primary" data-start="${i}">Training starten</button>` : ''}
             </div>
             <ul class="tp-view-list">${d.exercises.map((e) => {
@@ -8632,7 +8660,7 @@
         root.innerHTML = `
           <button type="button" class="back" data-back>← Trainingsplan</button>
           <div class="page-head"><div>${eyebrow('Training')}<${H}>${esc(d.name)}</${HC}>
-            <p class="muted">${rows.some((r) => r.last) ? `In Grau steht, was du letztes Mal geschafft hast – trag einfach die heutigen Werte ein.${rest ? ' Gleich wie letztes Mal? Tipp auf ✓, dann wird es übernommen.' : ''}` : 'Trag pro Satz Gewicht und Wiederholungen ein. Beim nächsten Mal siehst du diese Werte hier in Grau.'}</p></div>
+            <p class="muted wo-intro">${rows.some((r) => r.last) ? `Grau zeigt deine letzten Werte.${rest ? ' Mit ✓ übernehmen.' : ''}` : 'Trag pro Satz Gewicht und Wiederholungen ein. Beim nächsten Mal siehst du diese Werte hier in Grau.'}</p></div>
             <div class="field wo-date"><label for="wo-date">Datum</label><input type="date" id="wo-date" value="${woDate}" max="${todayStr()}"${opts.coach ? '' : ` min="${addDays(todayStr(), -31)}"`}></div></div>
           ${touched ? '<p class="wo-kept small muted" role="status">✓ Deine Eingaben werden auf diesem Gerät zwischengespeichert – auch wenn du die App kurz verlässt.</p>' : ''}
           <div class="wo-list">${rows.map((r, i) => `
@@ -8799,8 +8827,8 @@
       const total = rows.reduce((sum, [, g]) => sum + g.count, 0);
       muscles.innerHTML = `<section class="card muscle-week">
         <div class="row-between"><h2>Muskelgruppen</h2><span class="badge">${total} ${total === 1 ? 'Satz' : 'Sätze'}</span></div>
-        <div class="row-between"><button class="btn-ghost" data-prev-week aria-label="Vorige Woche" ${first >= start ? 'disabled' : ''}>←</button>
-          <strong class="small">${esc(fmtDate(start))} – ${esc(fmtDate(end))}</strong>
+        <div class="week-switch"><button class="btn-ghost" data-prev-week aria-label="Vorige Woche" ${first >= start ? 'disabled' : ''}>←</button>
+          <strong class="small">${esc(fmtDate(start, {day:'2-digit', month:'2-digit'}))} – ${esc(fmtDate(end, {day:'2-digit', month:'2-digit', year:'numeric'}))}</strong>
           <button class="btn-ghost" data-next-week aria-label="Nächste Woche" ${start >= monday ? 'disabled' : ''}>→</button></div>
         ${rows.map(([group, g]) => `<div><div class="row-between small"><strong>${esc(group)}</strong><strong>${g.count}</strong></div>
           <div class="muscle-track"><div style="width:${100 * g.count / rows[0][1].count}%"></div></div>
@@ -9063,7 +9091,7 @@
     // the new design is dark-first: "System" means dark there, "Hell" shows the sand variant
     if (club && p.theme !== 'light') root.dataset.theme = 'dark';
     const dark = p.theme === 'dark' || (p.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
-    const bar = club ? (dark ? '#061520' : '#f1e9dc') : (dark ? '#002941' : '#ffffff');
+    const bar = club ? (root.dataset.theme === 'dark' ? '#080f18' : '#f1e9dc') : (dark ? '#002941' : '#ffffff');
     document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', bar));
     if (window.I18N) I18N.setLang(p.lang || 'de');
     try { localStorage.setItem(PREFS_KEY, JSON.stringify(p)); } catch { /* private mode */ }
