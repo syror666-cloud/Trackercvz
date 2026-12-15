@@ -202,3 +202,41 @@ test('admin: activity overview and automatic inactivity reminder', async (t) => 
   const noonUtc = Date.parse(`${today}T10:00:00Z`);
   assert.equal(await reminders.runScheduled(noonUtc), null, 'not before the configured time');
 });
+
+test('meal alternatives count once and persist per client', async (t) => {
+  const { server, client, coach } = await setup();
+  t.after(() => server.close());
+  const create = async (username) => {
+    const credentials = { username, password: 'pass123456' };
+    const id = (await coach('POST', '/api/clients', { ...credentials, displayName: username })).data.client.id;
+    const user = client();
+    await user('POST', '/api/login', credentials);
+    return { id, user };
+  };
+  const { id, user } = await create('max');
+  const other = await create('anna');
+  const url = '/api/nutrition/meals';
+  const add = (name, alternativeTo) => coach('POST', url + '?userId=' + id, { name, alternativeTo });
+  const root = (await add('Abendessen')).data.meals[0].id;
+  const alt = (await add('Pasta', root)).data.meals[0].variants[1].id;
+  assert.equal((await add('Nested', alt)).status, 400);
+  for (const [meal, kcal] of [[root, 200], [alt, 300]]) {
+    await coach('POST', url + '/' + meal + '/items', { name: 'Test', kcal, protein: kcal / 10, unit: 'g', amount: 100 });
+  }
+  const read = async () => (await user('GET', '/api/nutrition')).data;
+  assert.equal((await read()).totalKcal, 200);
+  const select = (who, meal) => who('POST', url + '/' + meal + '/select', {});
+  assert.equal((await select(other.user, alt)).status, 403);
+  await select(user, alt);
+  const plan = await read();
+  assert.equal(plan.meals.length, 1);
+  assert.equal(plan.totalKcal, 300);
+  assert.equal(plan.macros.protein, 30);
+  assert.equal((await select(user, root)).data.totalKcal, 200);
+  await select(user, alt);
+  await coach('DELETE', url + '/' + alt);
+  assert.equal((await read()).totalKcal, 200);
+  await add('Salat', root);
+  await coach('DELETE', url + '/' + root);
+  assert.deepEqual((await read()).meals, []);
+});

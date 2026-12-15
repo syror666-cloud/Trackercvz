@@ -4953,6 +4953,10 @@
         const mealReq = openFor((r) => r.type === 'meal' && r.mealId === m.id);
         return `<section class="card meal">
           <div class="row-between meal-head"><h2>${esc(m.name)}</h2><span class="muted small">${num(m.kcalTotal)} kcal</span></div>
+          ${m.variants ? `<label class="field">Variante für ${esc(m.variants[0].name)}
+            <select data-variant="${m.id}">${m.variants.map((v) =>
+              `<option value="${v.id}" ${v.id === m.id ? 'selected' : ''}>${esc(v.name)} · ${num(v.kcalTotal)} kcal</option>`).join('')}</select>
+          </label>` : ''}
           ${hasMacros(m.macros) && m.items.length ? `<p class="meal-macros">${macroInline(m.macros)}</p>` : ''}
           <ul class="meal-items">${m.items
             .map((i) => {
@@ -4992,6 +4996,18 @@
     if (!plan.meals.length) mountPlanRequest(document.getElementById('plan-request'));
 
     const refresh = (p) => drawClientNutrition(p, goals);
+    app.querySelectorAll('[data-variant]').forEach((select) => {
+      select.addEventListener('change', async () => {
+        app.querySelectorAll('[data-variant]').forEach((el) => { el.disabled = true; });
+        try {
+          refresh(await api('POST', `/api/nutrition/meals/${select.value}/select`, {}));
+        } catch (err) {
+          select.value = select.dataset.variant;
+          app.querySelectorAll('[data-variant]').forEach((el) => { el.disabled = false; });
+          toast(err.message, true);
+        }
+      });
+    });
     app.querySelectorAll('[data-swap-item]').forEach((b) =>
       b.addEventListener('click', () => {
         const item = plan.meals.flatMap((m) => m.items.map((i) => ({ ...i, meal: m.name }))).find((i) => i.id === Number(b.dataset.swapItem));
@@ -6190,7 +6206,14 @@
     };
     const open = plan.requests.filter((r) => r.status === 'open');
     const history = plan.requests.filter(isRecentDecision);
-    const itemById = new Map(plan.meals.flatMap((m) => m.items.map((i) => [i.id, { ...i, meal: m }])));
+    const editableMeals = plan.meals.flatMap((meal, slot) =>
+      (meal.variants || [meal]).map((v, index) => ({
+        ...v, slot, parent: index ? meal.variants[0].name : null,
+        active: meal.variants && v.id === meal.id,
+        hasAlternatives: !index && !!meal.variants,
+      }))
+    );
+    const itemById = new Map(editableMeals.flatMap((m) => m.items.map((i) => [i.id, { ...i, meal: m }])));
 
     const requestsHtml = open.length
       ? `<section class="card requests-card"><h2 style="margin-bottom:8px">🍽 Offene Tauschwünsche (${open.length})</h2>
@@ -6211,8 +6234,8 @@
         </section>`
       : '';
 
-    const mealsHtml = plan.meals
-      .map((m, mi) => {
+    const mealsHtml = editableMeals
+      .map((m) => {
         const reqItemIds = new Set(open.filter((r) => r.mealId === m.id).map((r) => r.itemId));
         const mealReq = open.some((r) => r.type === 'meal' && r.mealId === m.id);
         return `<section class="card meal ${mealReq ? 'has-request' : ''}">
@@ -6220,11 +6243,16 @@
             <h2>${esc(m.name)} ${mealReq ? '<span class="badge warn">Tauschwunsch</span>' : ''}</h2>
             <div class="row" style="gap:2px">
               <span class="muted small" style="margin-right:8px">${num(m.kcalTotal)} kcal${hasMacros(m.macros) && m.items.length ? ` · E ${gram(m.macros.protein)} · K ${gram(m.macros.carbs)} · F ${gram(m.macros.fat)} g` : ''}</span>
-              <button type="button" class="btn-ghost btn-sm" data-move="${m.id}" data-dir="-1" ${mi === 0 ? 'disabled' : ''} aria-label="Nach oben">↑</button>
-              <button type="button" class="btn-ghost btn-sm" data-move="${m.id}" data-dir="1" ${mi === plan.meals.length - 1 ? 'disabled' : ''} aria-label="Nach unten">↓</button>
+              ${m.parent ? '' : `<button type="button" class="btn-ghost btn-sm" data-move="${m.id}" data-dir="-1" ${m.slot === 0 ? 'disabled' : ''} aria-label="Nach oben">↑</button>
+              <button type="button" class="btn-ghost btn-sm" data-move="${m.id}" data-dir="1" ${m.slot === plan.meals.length - 1 ? 'disabled' : ''} aria-label="Nach unten">↓</button>`}
               <button type="button" class="btn-ghost btn-sm" data-rename="${m.id}">Umbenennen</button>
               <button type="button" class="btn-ghost btn-sm danger-text" data-del-meal="${m.id}" aria-label="Mahlzeit löschen">✕</button>
             </div>
+          </div>
+          <div class="row" style="margin-bottom:10px">
+            ${m.parent ? `<span class="muted small">Alternative zu „${esc(m.parent)}“</span>` :
+              `<button type="button" class="btn-secondary btn-sm" data-alternative="${m.id}">+ Alternative hinzufügen</button>`}
+            ${m.active ? '<span class="badge">Aktuell ausgewählt</span>' : ''}
           </div>
           <div class="table-wrap"><table class="plan-table">
             <thead><tr><th>Lebensmittel</th><th class="num">Menge</th><th class="num">kcal/100</th><th class="num">kcal</th><th class="num macro-col">E · K · F (g)</th><th></th></tr></thead>
@@ -6411,13 +6439,28 @@
     );
     root.querySelectorAll('[data-del-meal]').forEach((b) =>
       b.addEventListener('click', () => {
-        const m = plan.meals.find((x) => x.id === Number(b.dataset.delMeal));
-        if (confirm(`Mahlzeit „${m.name}“ mit allen Lebensmitteln löschen?`)) call('DELETE', `/api/nutrition/meals/${m.id}`, null, 'Mahlzeit gelöscht');
+        const m = editableMeals.find((x) => x.id === Number(b.dataset.delMeal));
+        if (confirm(`Mahlzeit „${m.name}“ mit allen Lebensmitteln${m.hasAlternatives ? ' und allen Alternativen' : ''} löschen?`)) call('DELETE', `/api/nutrition/meals/${m.id}`, null, 'Mahlzeit gelöscht');
       })
     );
+    root.querySelectorAll('[data-alternative]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const alternativeTo = Number(b.dataset.alternative);
+        const meal = editableMeals.find((m) => m.id === alternativeTo);
+        openDialog(
+          `<h2>Alternative zu „${esc(meal.name)}“</h2>
+           <p class="muted small">Nur die ausgewählte Variante zählt zum Tagesplan.</p>
+           <div class="field"><label for="alt-name">Name der Alternative</label>
+           <input id="alt-name" name="name" maxlength="60" required placeholder="z. B. Gemüsepfanne"></div>
+           <div class="dialog-actions"><button type="button" class="btn-secondary" data-close>Abbrechen</button>
+           <button type="submit" class="btn-primary">Anlegen</button></div>`,
+          async (f) => redraw(await api('POST', `/api/nutrition/meals?userId=${client.id}`, { name: f.name.value, alternativeTo }))
+        );
+      });
+    });
     root.querySelectorAll('[data-rename]').forEach((b) =>
       b.addEventListener('click', () => {
-        const m = plan.meals.find((x) => x.id === Number(b.dataset.rename));
+        const m = editableMeals.find((x) => x.id === Number(b.dataset.rename));
         openDialog(
           `<h2>Mahlzeit umbenennen</h2><div class="field"><label for="mn">Name</label><input id="mn" name="name" maxlength="60" value="${esc(m.name)}"></div>
            <div class="dialog-actions"><button type="button" class="btn-secondary" data-close>Abbrechen</button><button type="submit" class="btn-primary">Speichern</button></div>`,

@@ -97,13 +97,20 @@ function nutritionRoutes({ db, notifier, HttpError, readBody, textField, numberF
   };
 
   function planOf(clientId) {
-    const meals = q.meals.all(clientId).map((m) => {
+    const rows = q.meals.all(clientId);
+    function variant(m) {
       const items = q.items.all(m.id).map((i) => ({
         id: i.id, foodId: i.food_id, name: i.name, kcal: i.kcal, unit: i.unit, amount: i.amount, kcalTotal: kcalOf(i),
         protein: macroOf(i, 'protein'), carbs: macroOf(i, 'carbs'), fat: macroOf(i, 'fat'),
         per100: { protein: i.protein ?? null, carbs: i.carbs ?? null, fat: i.fat ?? null },
       }));
       return { id: m.id, name: m.name, items, kcalTotal: items.reduce((a, i) => a + i.kcalTotal, 0), macros: sumMacros(items) };
+    }
+    const meals = rows.filter((m) => !m.alternative_to).map((root) => {
+      const variants = [variant(root), ...rows.filter((m) => m.alternative_to === root.id).map(variant)];
+      if (variants.length === 1) return variants[0];
+      const active = variants.find((v) => v.id === root.selected_id) || variants[0];
+      return { ...active, variants };
     });
     const requests = q.requestsOf.all(clientId).map((r) => ({
       id: r.id,
@@ -210,13 +217,30 @@ function nutritionRoutes({ db, notifier, HttpError, readBody, textField, numberF
     ['POST', /^\/api\/nutrition\/meals$/, async (ctx) => {
       requireCoach(ctx);
       const c = targetClient(ctx);
-      const name = textField((await readBody(ctx.req)).name, { name: 'Name', max: 60 });
+      const body = await readBody(ctx.req);
+      const name = textField(body.name, { name: 'Name', max: 60 });
       if (!name) throw new HttpError(400, 'Bitte einen Namen für die Mahlzeit angeben');
-      q.insertMeal.run(c.id, name, q.maxMealPos.get(c.id).p + 1);
+      if (body.alternativeTo !== undefined) {
+        const root = Number.isSafeInteger(body.alternativeTo) && q.meal.get(body.alternativeTo);
+        if (!root || root.client_id !== c.id || root.alternative_to) throw new HttpError(400, 'Ungültige Mahlzeit');
+        db.prepare('INSERT INTO meals (client_id, name, position, alternative_to) VALUES (?, ?, ?, ?)')
+          .run(c.id, name, root.position, root.id);
+      } else {
+        q.insertMeal.run(c.id, name, q.maxMealPos.get(c.id).p + 1);
+      }
       // the first meal answers an open plan request
       db.prepare("UPDATE nutrition_requests SET status = 'done' WHERE client_id = ? AND status = 'open'").run(c.id);
       ctx.res.statusCode = 201;
       return planOf(c.id);
+    }],
+
+    ['POST', /^\/api\/nutrition\/meals\/(\d+)\/select$/, async (ctx, [, id]) => {
+      const u = requireUser(ctx);
+      const meal = q.meal.get(Number(id));
+      if (u.role !== 'client' || !meal || meal.client_id !== u.id) throw new HttpError(403, 'Keine Berechtigung');
+      db.prepare('UPDATE meals SET selected_id = ? WHERE id = ? AND client_id = ?')
+        .run(meal.alternative_to ? meal.id : null, meal.alternative_to || meal.id, u.id);
+      return planOf(u.id);
     }],
 
     ['PATCH', /^\/api\/nutrition\/meals\/(\d+)$/, async (ctx, [, id]) => {
@@ -228,7 +252,8 @@ function nutritionRoutes({ db, notifier, HttpError, readBody, textField, numberF
         q.renameMeal.run(name, m.id);
       }
       if (body.move === -1 || body.move === 1) {
-        const meals = q.meals.all(m.client_id);
+        if (m.alternative_to) throw new HttpError(400, 'Nur ganze Mahlzeiten können verschoben werden');
+        const meals = q.meals.all(m.client_id).filter((x) => !x.alternative_to);
         const idx = meals.findIndex((x) => x.id === m.id);
         const other = meals[idx + body.move];
         if (other) {
