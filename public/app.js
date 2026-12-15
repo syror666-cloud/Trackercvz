@@ -413,10 +413,10 @@
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       errEl.hidden = true;
-      const btn = form.querySelector('[type=submit]');
+      const btn = e.submitter || form.querySelector('[type=submit]');
       if (btn) btn.disabled = true;
       try {
-        const keep = await onSubmit(form);
+        const keep = await onSubmit(form, e.submitter);
         if (keep !== false) dialog.close();
       } catch (err) {
         errEl.textContent = err.message;
@@ -4962,7 +4962,7 @@
             .map((i) => {
               const req = openFor((r) => r.itemId === i.id);
               return `<li>
-                <div class="item-main"><span class="item-name">${esc(i.name)}</span>
+                <div class="item-main"><span class="item-name">${esc(i.name)}${i.original ? ' · getauscht' : ''}</span>
                   <span class="muted small">${esc(fmtAmount(i.amount, i.unit))} · ${num(i.kcalTotal)} kcal ${macroInline(i)}</span></div>
                 ${req ? '<span class="badge warn">Tausch angefragt</span>' : `<button type="button" class="btn-ghost btn-sm" data-swap-item="${i.id}">⇄ Tauschen</button>`}
               </li>`;
@@ -4979,7 +4979,7 @@
 
     setView(`
       <div class="page-head"><div>${eyebrow('Von deinem Coach')}<h1>Ernährung</h1>
-        <p class="muted">${plan.meals.length ? 'Du kannst einzelne Lebensmittel oder ganze Mahlzeiten zum Tausch anfragen – dein Coach entscheidet.' : 'Dein Coach stellt dir einen Plan zusammen, der zu dir passt.'}</p></div></div>
+        <p class="muted">${plan.meals.length ? 'Tausche Lebensmittel direkt bei ähnlichen Kalorien oder frag deinen Coach.' : 'Dein Coach stellt dir einen Plan zusammen, der zu dir passt.'}</p></div></div>
       ${strategyTabs('plan')}
       ${plan.meals.length ? '<p class="pdf-row"><a class="btn btn-secondary btn-sm" href="/api/nutrition/pdf" download>Plan als PDF</a></p>' : ''}
       ${plan.meals.length ? `
@@ -5052,25 +5052,44 @@
        <p class="muted small">${esc(fmtAmount(item.amount, item.unit))} · ${num(item.kcalTotal)} kcal · ${esc(item.meal)}</p>
        <div class="field"><label>Wogegen möchtest du tauschen?</label><div data-picker></div>
          <div class="hint" data-equiv></div></div>
+       <button type="submit" class="btn-primary btn-block" data-direct hidden>Direkt tauschen</button>
+       ${item.original ? `<button type="submit" class="btn-secondary btn-block" data-restore>Zurück zu ${esc(fmtAmount(item.original.amount, item.original.unit))} ${esc(item.original.name)}</button>` : ''}
+       <p class="muted small">Der direkte Tausch bleibt im Plan, bis du ihn zurücksetzt oder dein Coach den Eintrag ändert. Die Makros können abweichen.</p>
        <div class="field"><label for="iw">Anmerkung <span class="muted">(optional)</span></label>
          <textarea id="iw" name="wish" maxlength="500" placeholder="z. B. Reis vertrage ich abends nicht so gut"></textarea></div>
        <div class="dialog-actions"><button type="button" class="btn-secondary" data-close>Abbrechen</button>
-         <button type="submit" class="btn-primary">Anfrage senden</button></div>`,
-      async (f) => {
+         <button type="submit" class="btn-secondary">Coach fragen</button></div>`,
+      async (f, submitter) => {
+        if (submitter?.matches('[data-direct], [data-restore]')) {
+          const restore = submitter.hasAttribute('data-restore');
+          const p = await api('POST', `/api/nutrition/items/${item.id}/swap`, restore ? { restore } : { foodId: wanted.id });
+          refresh(p);
+          toast(restore ? 'Original wiederhergestellt' : 'Lebensmittel getauscht');
+          return;
+        }
         if (!wanted && !f.wish.value.trim()) throw new Error('Bitte ein Lebensmittel wählen oder deinen Wunsch beschreiben.');
         const p = await api('POST', '/api/nutrition/requests', { type: 'item', itemId: item.id, wantedFoodId: wanted ? wanted.id : undefined, wish: f.wish.value });
         toast('Tauschwunsch an deinen Coach gesendet ✓');
         refresh(p);
       }
     );
+    // Enter in the food search must never commit a change to the plan.
+    dialog.querySelector('[data-picker]').addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') event.preventDefault();
+    });
     const equiv = dialog.querySelector('[data-equiv]');
     foodPicker(dialog.querySelector('[data-picker]'), {
       placeholder: 'z. B. Kartoffeln',
       onPick(f) {
         wanted = f;
-        equiv.textContent = f
-          ? `Gleich viele Kalorien wären ca. ${fmtAmount(sameKcalAmount(item.kcalTotal, f.kcal), f.unit)} ${f.name}. Dein Coach legt die Menge fest.`
-          : '';
+        const target = item.original ? Math.round(item.original.amount * item.original.kcal / 100) : item.kcalTotal;
+        const amount = f?.kcal ? Math.round(target * 100 / f.kcal) : 0;
+        const possible = amount >= 1 && amount <= 5000 && f.id !== item.foodId;
+        const direct = dialog.querySelector('[data-direct]');
+        direct.hidden = !possible;
+        equiv.textContent = !f ? '' : possible
+          ? `${fmtAmount(amount, f.unit)} ${f.name} · ${num(Math.round(amount * f.kcal / 100))} kcal`
+          : 'Für den direkten Tausch bitte ein anderes Lebensmittel wählen.';
       },
     });
   }
@@ -6258,7 +6277,7 @@
             <thead><tr><th>Lebensmittel</th><th class="num">Menge</th><th class="num">kcal/100</th><th class="num">kcal</th><th class="num macro-col">E · K · F (g)</th><th></th></tr></thead>
             <tbody>${m.items
               .map((i) => `<tr class="${reqItemIds.has(i.id) ? 'has-request' : ''}">
-                <td>${esc(i.name)} ${reqItemIds.has(i.id) ? '<span class="badge warn">Tauschwunsch</span>' : ''}</td>
+                <td>${esc(i.name)} ${i.original ? `<span class="muted small">statt ${esc(i.original.name)}</span>` : ''} ${reqItemIds.has(i.id) ? '<span class="badge warn">Tauschwunsch</span>' : ''}</td>
                 <td class="num"><input class="amount-input" data-amount="${i.id}" inputmode="decimal" value="${String(i.amount).replace('.', ',')}" aria-label="Menge"> ${esc(i.unit)}</td>
                 <td class="num muted">${num(i.kcal)}</td>
                 <td class="num"><strong>${num(i.kcalTotal)}</strong></td>
@@ -6314,7 +6333,7 @@
           </form>
           <section class="card coach-diary"><h3 style="margin-bottom:8px">Ernährungstagebuch</h3><div id="coach-diary"></div></section>
           <section class="card"><h3 style="margin-bottom:8px">So funktioniert's</h3>
-            <p class="small muted">Du legst Mahlzeiten und Mengen fest. ${esc(client.displayName)} sieht den Plan unter „Strategie → Ernährungsplan“ und kann einzelne Lebensmittel oder ganze Mahlzeiten zum Tausch anfragen – du bekommst dann eine Push-Nachricht. Ändern kannst nur du.</p>
+            <p class="small muted">Du legst Mahlzeiten und Mengen fest. ${esc(client.displayName)} sieht den Plan unter „Strategie → Ernährungsplan“ und kann einzelne Lebensmittel oder ganze Mahlzeiten zum Tausch anfragen – du bekommst dann eine Push-Nachricht. Einzelne Lebensmittel lassen sich direkt mit ähnlichen Kalorien tauschen.</p>
             <p class="small muted">Lebensmittel fehlt? Einfach den Namen eintippen und „neu anlegen“ – oder im <a href="#/admin">Admin-Tool</a> pflegen.</p>
           </section>
           ${history.length ? `<section class="card"><h3 style="margin-bottom:8px">Erledigte Tauschwünsche</h3>${history.map(requestLine).join('')}<p class="small muted" style="margin:8px 0 0">Verschwinden nach einem Tag.</p></section>` : ''}
@@ -8554,6 +8573,20 @@
     }
 
     // ---- 4. workout: weight + reps per set; last session's values shown greyed out as a reminder, not filled in ----
+    function progression(e, last) {
+      const match = /^(\d+)(?:\s*[-–—]\s*(\d+))?$/.exec(String(e.reps).trim());
+      if (!last || !match || last.sets.length !== Number(e.sets)) return '';
+      const low = Number(match[1]);
+      const high = Number(match[2] || match[1]);
+      const sets = last.sets;
+      if (!low || high < low || sets.some((s) => !s.reps || s.weight !== sets[0].weight)) return '';
+      if (sets.some((s) => s.reps < low)) return `Bleib zunächst bei deinem Gewicht und arbeite auf ${low} saubere Wiederholungen pro Satz hin.`;
+      const index = sets.findIndex((s) => s.reps < high);
+      if (index !== -1) return `Gleiches Gewicht · versuche im ${index + 1}. Satz ${sets[index].reps + 1} statt ${sets[index].reps} Wiederholungen.`;
+      if (!sets[0].weight) return 'Ziel erreicht. Wiederhole die Sätze kontrolliert mit voller Bewegungsamplitude.';
+      return `Alle Sätze am Ziel. Wenn die Technik sicher war und du noch Reserven hattest, teste die kleinste Gewichtsstufe über ${fmtKg(sets[0].weight)} mit ${low} Wiederholungen.`;
+    }
+
     function drawWorkout() {
       const d = workoutDay;
       const draft = restored && restored.dayId === d.id ? restored : null;
@@ -8563,7 +8596,7 @@
         const n = Math.max(Number(e.sets) || 1, l ? l.sets.length : 0);
         const kept = draft && draft.rows.find((x) => x.name === e.name);
         return {
-          name: e.name, target: `${e.sets} × ${e.reps || '–'}`, last: l,
+          suggestion: progression(e, l), name: e.name, target: `${e.sets} × ${e.reps || '–'}`, last: l,
           // last time's set as a grey hint in the empty field
           hints: Array.from({ length: Math.max(n, kept ? kept.sets.length : 0) }, (_, i) => (l && (l.sets[i] || l.sets[l.sets.length - 1])) || null),
           sets: kept ? kept.sets.map((x) => ({ ...x })) : Array.from({ length: n }, () => ({ weight: null, reps: null })),
@@ -8591,6 +8624,7 @@
             <section class="card wo-ex" data-r="${i}">
               <div class="row-between wo-head"><h2>${esc(r.name)} ${infoBtn(r.name)}</h2><span class="badge">Ziel ${esc(r.target)}</span></div>
               <p class="small muted wo-last">${r.last ? `Letztes Mal (${esc(fmtDate(r.last.date, { day: 'numeric', month: 'short' }))}): ${r.last.sets.map(fmtSet).join(' · ')}` : 'Erstes Mal – trag dein Startgewicht ein.'}</p>
+              ${r.suggestion ? `<p class="progress-tip small" ${r.last.date >= woDate ? 'hidden' : ''}><strong>Nächster Schritt</strong>${esc(r.suggestion)}</p>` : ''}
               <div class="wo-sets">
                 <div class="wo-set wo-set-head${rest ? ' with-done' : ''}" aria-hidden="true"><span>Satz</span><span>Gewicht</span><span>Wdh.</span>${rest ? '<span></span>' : ''}</div>
                 ${r.sets.map((s, j) => `<div class="wo-set${rest ? ' with-done' : ''}${s.done ? ' is-done' : ''}" data-s="${j}"><span class="wo-num">${j + 1}</span>
@@ -8648,6 +8682,9 @@
         });
         document.getElementById('wo-date').addEventListener('change', (e) => {
           woDate = e.target.value || todayStr();
+          root.querySelectorAll('.progress-tip').forEach((el) => {
+            el.hidden = rows[Number(el.closest('[data-r]').dataset.r)].last.date >= woDate;
+          });
           keep();
         });
         root.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', () => {
@@ -8694,14 +8731,14 @@
   /** Per exercise: development of the heaviest set per session. */
   async function mountTrainingHistory(root, opts) {
     const query = opts.userId ? `?userId=${opts.userId}` : '';
-    let exercises;
+    let exercises, dailySets;
     await loadExerciseInfo();
     root.addEventListener('click', (e) => {
       const b = e.target.closest('[data-info]');
       if (b) showExerciseInfo(b.dataset.info);
     });
     try {
-      ({ exercises } = await api('GET', `/api/training/history${query}`));
+      ({ exercises, dailySets = [] } = await api('GET', `/api/training/history${query}`));
     } catch (err) {
       root.innerHTML = `<div class="card empty-state">${esc(err.message)}</div>`;
       return;
@@ -8710,6 +8747,7 @@
       <a class="back" href="${opts.base}">← Trainingsplan</a>
       <div class="page-head"><div>${eyebrow('Training')}${opts.coach ? '<h2 class="page-title-sm">Trainingshistorie</h2>' : '<h1>Trainingshistorie</h1>'}
         <p class="muted">Schwerster Satz pro Training – so siehst du, wie sich deine Gewichte entwickeln.</p></div></div>
+      <div data-muscles></div>
       ${exercises.length ? `<div class="hist-grid">${exercises.map((e, i) => {
         const first = e.sessions[0];
         const lastS = e.sessions[e.sessions.length - 1];
@@ -8725,6 +8763,39 @@
           <div class="chart-hist" data-hist="${i}"></div>
         </section>`;
       }).join('')}</div>` : `<div class="card empty-state">Noch keine Trainings gespeichert. Starte im Trainingsplan ein Training – danach siehst du hier für jede Übung deinen Verlauf.</div>`}`;
+    const muscles = root.querySelector('[data-muscles]');
+    const today = todayStr();
+    const monday = addDays(today, -((new Date(today + 'T12:00:00').getDay() + 6) % 7));
+    const first = dailySets.reduce((date, s) => s.date < date ? s.date : date, today);
+    function showWeek(start) {
+      const end = addDays(start, 6);
+      const groups = new Map();
+      for (const s of dailySets) {
+        if (s.date < start || s.date > end) continue;
+        const primary = exerciseInfo[exKey(s.name)]?.muscles?.split(',')[0].split(' (')[0] || 'Nicht zugeordnet';
+        const group = ({ 'Obere Brust': 'Brust', 'Seitliche Schulter': 'Schultern', 'Hintere Schulter': 'Schultern',
+          'Rückseite der Beine': 'Beinbeuger', 'Latissimus': 'Rücken', 'Oberer Rücken': 'Rücken' })[primary] || primary;
+        if (!groups.has(group)) groups.set(group, { count: 0, names: new Set() });
+        const g = groups.get(group);
+        g.count += s.count;
+        g.names.add(s.name);
+      }
+      const rows = [...groups].sort((a, b) => b[1].count - a[1].count);
+      const total = rows.reduce((sum, [, g]) => sum + g.count, 0);
+      muscles.innerHTML = `<section class="card muscle-week">
+        <div class="row-between"><h2>Muskelgruppen</h2><span class="badge">${total} ${total === 1 ? 'Satz' : 'Sätze'}</span></div>
+        <div class="row-between"><button class="btn-ghost" data-prev-week aria-label="Vorige Woche" ${first >= start ? 'disabled' : ''}>←</button>
+          <strong class="small">${esc(fmtDate(start))} – ${esc(fmtDate(end))}</strong>
+          <button class="btn-ghost" data-next-week aria-label="Nächste Woche" ${start >= monday ? 'disabled' : ''}>→</button></div>
+        ${rows.map(([group, g]) => `<div><div class="row-between small"><strong>${esc(group)}</strong><strong>${g.count}</strong></div>
+          <div class="muscle-track"><div style="width:${100 * g.count / rows[0][1].count}%"></div></div>
+          <span class="small muted">${esc([...g.names].join(' · '))}</span></div>`).join('')}
+        <p class="small muted">${total ? 'Jeder Satz zählt einmal für den Hauptmuskel. Übungen ohne Zuordnung werden separat gezählt.' : 'In dieser Woche hast du noch keine Sätze gespeichert.'}</p>
+      </section>`;
+      muscles.querySelector('[data-prev-week]').onclick = () => showWeek(addDays(start, -7));
+      muscles.querySelector('[data-next-week]').onclick = () => showWeek(addDays(start, 7));
+    }
+    showWeek(monday);
     const renderCharts = () => root.querySelectorAll('[data-hist]').forEach((el) => {
       const e = exercises[Number(el.dataset.hist)];
       const from = e.sessions[0].date;

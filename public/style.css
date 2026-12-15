@@ -3249,3 +3249,15 @@ body.adv-sheet-open #nav { pointer-events: none; visibility: hidden; }
 .msg-status.flip { animation: msg-status-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1); }
 @keyframes msg-status-in { from { opacity: 0; transform: translateY(4px); } }
 @media (prefers-reduced-motion: reduce) { .msg-status.flip { animation: none; } }
+
+.progress-tip {
+  margin: 10px 0 14px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  border-radius: 0 12px 12px 0;
+}
+.progress-tip strong { display: block; margin-bottom: 4px; }
+.muscle-week { display: grid; gap: 14px; margin-bottom: 18px; }
+.muscle-track { height: 7px; margin: 6px 0; background: color-mix(in srgb, currentColor 9%, transparent); border-radius: 8px; }
+.muscle-track div { height: 100%; background: var(--accent); border-radius: inherit; }

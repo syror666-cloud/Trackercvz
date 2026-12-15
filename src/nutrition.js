@@ -35,7 +35,7 @@ function nutritionRoutes({ db, notifier, HttpError, readBody, textField, numberF
     insertItem: db.prepare(
       'INSERT INTO meal_items (meal_id, food_id, name, kcal, unit, amount, position, protein, carbs, fat) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
     ),
-    updateItem: db.prepare('UPDATE meal_items SET food_id = ?, name = ?, kcal = ?, unit = ?, amount = ?, protein = ?, carbs = ?, fat = ? WHERE id = ?'),
+    updateItem: db.prepare('UPDATE meal_items SET swap_original = NULL, food_id = ?, name = ?, kcal = ?, unit = ?, amount = ?, protein = ?, carbs = ?, fat = ? WHERE id = ?'),
     deleteItem: db.prepare('DELETE FROM meal_items WHERE id = ?'),
 
     requestsOf: db.prepare(
@@ -100,6 +100,7 @@ function nutritionRoutes({ db, notifier, HttpError, readBody, textField, numberF
     const rows = q.meals.all(clientId);
     function variant(m) {
       const items = q.items.all(m.id).map((i) => ({
+        ...(i.swap_original ? { original: JSON.parse(i.swap_original) } : {}),
         id: i.id, foodId: i.food_id, name: i.name, kcal: i.kcal, unit: i.unit, amount: i.amount, kcalTotal: kcalOf(i),
         protein: macroOf(i, 'protein'), carbs: macroOf(i, 'carbs'), fat: macroOf(i, 'fat'),
         per100: { protein: i.protein ?? null, carbs: i.carbs ?? null, fat: i.fat ?? null },
@@ -280,6 +281,33 @@ function nutritionRoutes({ db, notifier, HttpError, readBody, textField, numberF
       q.insertItem.run(m.id, f.foodId, f.name, f.kcal, f.unit, amount, q.maxItemPos.get(m.id).p + 1, f.protein ?? null, f.carbs ?? null, f.fat ?? null);
       ctx.res.statusCode = 201;
       return planOf(m.client_id);
+    }],
+
+    ['POST', /^\/api\/nutrition\/items\/(\d+)\/swap$/, async (ctx, [, id]) => {
+      const user = requireUser(ctx);
+      const body = await readBody(ctx.req);
+      const item = q.item.get(Number(id));
+      if (user.role !== 'client' || !item || item.client_id !== user.id) throw new HttpError(403, 'Keine Berechtigung');
+      if (q.openForItem.get(item.id) || q.openForMeal.get(item.meal_id)) {
+        throw new HttpError(409, 'Es gibt bereits einen offenen Tauschwunsch für diese Mahlzeit.');
+      }
+      const { food_id, name, kcal, unit, amount, protein, carbs, fat } = item;
+      const original = item.swap_original ? JSON.parse(item.swap_original) : { food_id, name, kcal, unit, amount, protein, carbs, fat };
+      let next = original;
+      if (body.restore === true) {
+        if (!item.swap_original) throw new HttpError(409, 'Kein Tausch vorhanden');
+        if (original.food_id && !q.food.get(original.food_id)) original.food_id = null;
+      } else {
+        const f = Number.isSafeInteger(body.foodId) && q.food.get(body.foodId);
+        if (!f || !f.kcal || f.id === food_id) throw new HttpError(400, 'Bitte ein anderes Lebensmittel mit Kalorien wählen.');
+        const grams = Math.round(kcalOf(original) * 100 / f.kcal);
+        if (grams < 1 || grams > 5000) throw new HttpError(400, 'Keine passende Menge. Bitte frag deinen Coach.');
+        next = { ...f, food_id: f.id, amount: grams };
+      }
+      db.prepare(`UPDATE meal_items SET food_id=?, name=?, kcal=?, unit=?, amount=?, protein=?, carbs=?, fat=?, swap_original=? WHERE id=?`)
+        .run(next.food_id, next.name, next.kcal, next.unit, next.amount, next.protein, next.carbs, next.fat,
+          body.restore === true ? null : JSON.stringify(original), item.id);
+      return planOf(user.id);
     }],
 
     ['PATCH', /^\/api\/nutrition\/items\/(\d+)$/, async (ctx, [, id]) => {

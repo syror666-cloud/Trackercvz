@@ -118,7 +118,8 @@ test('workouts: last values come back, history per exercise', async (t) => {
   // saving the same day again replaces the sets instead of adding more
   await max('POST', '/api/training/workouts', { date: D3, dayId: push.id, dayName: push.name, exercises: [{ name: 'bankdrücken ', sets: [{ weight: 67.5, reps: 6 }] }] });
 
-  const hist = (await coach('GET', `/api/training/history?userId=${id}`)).data.exercises;
+  const { exercises: hist, dailySets } = (await coach('GET', `/api/training/history?userId=${id}`)).data;
+  assert.deepEqual(dailySets.map((s) => s.count).sort(), [1, 2, 2]);
   const bench = hist.find((e) => e.key === 'bankdrücken');
   assert.deepEqual(bench.sessions.map((s) => [s.date, s.topWeight]), [[D1, 60], [D2, 62.5], [D3, 67.5]]);
   assert.equal(bench.best, 67.5);

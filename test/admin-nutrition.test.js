@@ -225,6 +225,16 @@ test('meal alternatives count once and persist per client', async (t) => {
   }
   const read = async () => (await user('GET', '/api/nutrition')).data;
   assert.equal((await read()).totalKcal, 200);
+  const item = (await read()).meals[0].items[0];
+  const swap = (who, body) => who('POST', '/api/nutrition/items/' + item.id + '/swap', body);
+  const rice = (await coach('GET', '/api/foods')).data.foods.find((f) => f.name === 'Reis (roh)');
+  assert.equal((await swap(other.user, { foodId: rice.id })).status, 403);
+  assert.equal((await swap(user, { foodId: -1 })).status, 400);
+  const swapped = (await swap(user, { foodId: rice.id, amount: 999 })).data;
+  assert.equal(swapped.meals[0].items[0].amount, Math.round(20000 / rice.kcal));
+  assert.equal(swapped.meals[0].items[0].original.name, 'Test');
+  assert.ok(Math.abs(swapped.totalKcal - 200) <= 2);
+  assert.deepEqual((await swap(user, { restore: true })).data.meals[0].items[0], item);
   const select = (who, meal) => who('POST', url + '/' + meal + '/select', {});
   assert.equal((await select(other.user, alt)).status, 403);
   await select(user, alt);

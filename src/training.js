@@ -242,7 +242,12 @@ function trainingRoutes({ db, notifier, HttpError, readBody, textField, numberFi
     ['GET', /^\/api\/training\/history$/, async (ctx) => {
       const client = targetClient(ctx);
       const byKey = new Map();
+      const dailySets = new Map();
       for (const s of q.allSets.all(client.id)) {
+        // Count every session, even when the strength chart keeps only the best one.
+        const key = s.date + ':' + s.exercise_key;
+        if (!dailySets.has(key)) dailySets.set(key, { date: s.date, name: s.exercise_name, count: 0 });
+        dailySets.get(key).count++;
         if (!byKey.has(s.exercise_key)) byKey.set(s.exercise_key, { key: s.exercise_key, name: s.exercise_name, sessions: [] });
         const ex = byKey.get(s.exercise_key);
         ex.name = s.exercise_name;
@@ -269,7 +274,7 @@ function trainingRoutes({ db, notifier, HttpError, readBody, textField, numberFi
         return { key: ex.key, name: ex.name, sessions, best: weights.length ? Math.max(...weights) : null };
       });
       exercises.sort((a, b) => b.sessions.length - a.sessions.length || a.name.localeCompare(b.name, 'de'));
-      return { exercises };
+      return { exercises, dailySets: [...dailySets.values()] };
     }],
   ];
 }

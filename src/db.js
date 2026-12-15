@@ -133,7 +133,7 @@ CREATE TABLE IF NOT EXISTS meal_items (
 );
 CREATE INDEX IF NOT EXISTS meal_items_meal ON meal_items (meal_id, position);
 
--- Client requests to swap a food or a whole meal; only the coach changes the plan.
+-- Client requests to swap a food or a whole meal.
 CREATE TABLE IF NOT EXISTS swap_requests (
   id             INTEGER PRIMARY KEY AUTOINCREMENT,
   client_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -561,7 +561,7 @@ function migrate(db) {
     ['alternative_to', 'INTEGER REFERENCES meals(id) ON DELETE CASCADE'],
     ['selected_id', 'INTEGER REFERENCES meals(id) ON DELETE SET NULL'],
   ]);
-  addColumns(db, 'meal_items', [['protein', 'REAL'], ['carbs', 'REAL'], ['fat', 'REAL']]);
+  addColumns(db, 'meal_items', [['swap_original', 'TEXT'], ['protein', 'REAL'], ['carbs', 'REAL'], ['fat', 'REAL']]);
 
   // Food database v3 (about 600 foods with macros, many for fitness): add what is missing, fill macros of the
   // standard foods. Foods the coach created or edited keep their values. Raise FOODS_SEED when the list grows.
