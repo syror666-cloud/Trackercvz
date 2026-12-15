@@ -569,3 +569,29 @@ test('chat: coach note leaves the home screen once the chat is open; Zugestellt 
   assert.equal(await page.locator('.msg-status').count(), 0);
   assert.deepEqual(errors, []);
 });
+
+test('muscle map: weekly volume, exercise details and previous week', { skip }, async () => {
+  const id = createUser(db, { username: 'muskeltest', displayName: 'Test', password: 'maptest123', role: 'client' });
+  db.prepare("UPDATE users SET onboarded_at = '2026-01-01' WHERE id = ?").run(id);
+  const { page, errors } = await loginAs('muskeltest', 'maptest123', { width: 390, height: 844 });
+  const today = await page.evaluate(() => {
+    const d = new Date();
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  });
+  const addWorkout = db.prepare("INSERT INTO workouts (client_id, date, day_id, day_name) VALUES (?, date(?, ?), 'push', 'Push')");
+  const addSet = db.prepare("INSERT INTO workout_sets (workout_id, exercise_key, exercise_name, set_no, weight, reps) VALUES (?, 'bankdrücken', 'Bankdrücken', ?, 40, 8)");
+  for (const [offset, count] of [['-7 days', 2], ['+0 days', 7]]) {
+    const workout = addWorkout.run(id, today, offset).lastInsertRowid;
+    for (let i = 1; i <= count; i++) addSet.run(workout, i);
+  }
+  await page.goto(base + '/#/training/history');
+  const chest = page.locator('[data-region="Brust"]');
+  await chest.locator('path').first().click();
+  assert.match(await page.locator('.muscle-detail').innerText(), /7 Sätze · Bankdrücken/);
+  const color = await chest.getAttribute('fill');
+  await page.click('[data-prev-week]');
+  assert.notEqual(await chest.getAttribute('fill'), color);
+  await chest.locator('path').first().click();
+  assert.match(await page.locator('.muscle-detail').innerText(), /2 Sätze · Bankdrücken/);
+  assert.deepEqual(errors, []);
+});

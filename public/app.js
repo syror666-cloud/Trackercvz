@@ -506,6 +506,15 @@
   // of them (newest first); once dismissed it does not come back on any device.
   const CHANGELOG = [
     {
+      id: '2026-12-muskelkarte', date: 'Dezember 2026',
+      client: [
+        ['💪', 'Deine Muskelkarte', 'Unter Training → Trainingshistorie siehst du deinen Körper von vorne und hinten. Je dunkler das Orange, desto mehr Sätze hast du diese Woche für die Muskelgruppe gemacht. Tippe auf einen Muskel für die Übungen.'],
+      ],
+      coach: [
+        ['💪', 'Muskelkarte pro Klient', 'Öffne beim Klienten Training → Trainingshistorie. Die Körperansichten zeigen die Sätze pro Hauptmuskel. Wechsle die Woche oder tippe auf einen Muskel für die Übungen.'],
+      ],
+    },
+    {
       id: '2026-12-performance', date: 'Dezember 2026',
       client: [
         ['◉', 'Dein Tag in drei Ringen', 'Im neuen Design siehst du Kalorien, Schritte und Schlaf direkt auf dem Dashboard. Jeder Ring zeigt, wie viel du von deinem Ziel erreicht hast.'],
@@ -1023,7 +1032,7 @@
         ${missed.length > 1 ? `<p class="muted small" style="margin:0">${missed.length} Updates seit deinem letzten Besuch</p>` : ''}</div>
       <ul class="wn-list">${items.map(([icon, title, text]) => `<li><span class="wn-icon" aria-hidden="true">${icon}</span><div><strong>${esc(title)}</strong><p>${esc(text)}</p></div></li>`).join('')}</ul>
       <div class="wn-actions">
-        ${me.role === 'coach' ? '' : '<button type="button" class="btn-secondary" data-wn-go>Zum Training</button>'}
+        ${me.role === 'coach' ? '' : '<button type="button" class="btn-secondary" data-wn-go>Zur Muskelkarte</button>'}
         <button type="button" class="btn-primary" data-wn-ok>Verstanden</button>
       </div>`;
     document.body.appendChild(dlg);
@@ -1035,7 +1044,7 @@
       api('POST', '/api/me/release', { release: RELEASE }).catch(() => {});
       dlg.close();
       dlg.remove();
-      if (go) location.hash = '#/training';
+      if (go) location.hash = '#/training/history';
     };
     dlg.querySelector('[data-wn-ok]').addEventListener('click', () => dismiss(false));
     const go = dlg.querySelector('[data-wn-go]');
@@ -8772,10 +8781,44 @@
   }
 
   /** Per exercise: development of the heaviest set per session. */
+  // Fixed thresholds make weekly volumes comparable, regardless of the busiest muscle.
+  const muscleBands = [
+    [0, '0', '#344f65'], [1, '1–3', '#ffdaa0'], [4, '4–6', '#ffad52'],
+    [7, '7–9', '#fb761f'], [10, '10+', '#c94a0b'],
+  ];
+  const muscleColor = (count) => muscleBands.reduce((color, [min, , fill]) => count >= min ? fill : color, '');
+  const muscleRegions = {
+    chest: 'Brust', abs: 'Bauch', obliques: 'Bauch', biceps: 'Bizeps', triceps: 'Trizeps',
+    deltoids: 'Schultern', trapezius: 'Rücken', 'upper-back': 'Rücken', 'lower-back': 'Rücken',
+    quadriceps: 'Oberschenkel vorne', gluteal: 'Gesäß', hamstring: 'Beinbeuger', calves: 'Waden',
+  };
+
+  function muscleMap(paths, groups) {
+    if (!paths) return '';
+    const figure = (side, label, x) => `<div>
+      <svg viewBox="${x} 0 724 1448" aria-hidden="true">
+        ${Object.entries(paths[side]).map(([region, shapes]) => {
+          const group = muscleRegions[region];
+          const count = groups.get(group)?.count || 0;
+          return `<g ${group ? `data-region="${esc(group)}"` : ''} fill="${muscleColor(count)}">
+            ${shapes.map((d) => `<path d="${esc(d)}"/>`).join('')}</g>`;
+        }).join('')}
+      </svg><span>${label}</span></div>`;
+    return `<div class="muscle-map">
+      <div class="muscle-figures">${figure('Front', 'Vorne', 0)}${figure('Back', 'Hinten', 724)}</div>
+      <div class="muscle-key"><span>Sätze</span>${muscleBands.map(([, label, color]) =>
+        `<span><i style="background:${color}"></i>${label}</span>`).join('')}</div>
+      <div class="muscle-detail" role="status">Tippe auf eine Muskelgruppe</div>
+    </div>`;
+  }
+
   async function mountTrainingHistory(root, opts) {
     const query = opts.userId ? `?userId=${opts.userId}` : '';
     let exercises, dailySets;
-    await loadExerciseInfo();
+    const [, paths] = await Promise.all([
+      loadExerciseInfo(),
+      fetch('/exercises/muscles.json').then((r) => r.json()).catch(() => null),
+    ]);
     root.addEventListener('click', (e) => {
       const b = e.target.closest('[data-info]');
       if (b) showExerciseInfo(b.dataset.info);
@@ -8789,7 +8832,7 @@
     root.innerHTML = `
       <a class="back" href="${opts.base}">← Trainingsplan</a>
       <div class="page-head"><div>${eyebrow('Training')}${opts.coach ? '<h2 class="page-title-sm">Trainingshistorie</h2>' : '<h1>Trainingshistorie</h1>'}
-        <p class="muted">Schwerster Satz pro Training – so siehst du, wie sich deine Gewichte entwickeln.</p></div></div>
+        <p class="muted">Sätze pro Woche und Gewichtsverlauf pro Übung.</p></div></div>
       <div data-muscles></div>
       ${exercises.length ? `<div class="hist-grid">${exercises.map((e, i) => {
         const first = e.sessions[0];
@@ -8830,11 +8873,25 @@
         <div class="week-switch"><button class="btn-ghost" data-prev-week aria-label="Vorige Woche" ${first >= start ? 'disabled' : ''}>←</button>
           <strong class="small">${esc(fmtDate(start, {day:'2-digit', month:'2-digit'}))} – ${esc(fmtDate(end, {day:'2-digit', month:'2-digit', year:'numeric'}))}</strong>
           <button class="btn-ghost" data-next-week aria-label="Nächste Woche" ${start >= monday ? 'disabled' : ''}>→</button></div>
-        ${rows.map(([group, g]) => `<div><div class="row-between small"><strong>${esc(group)}</strong><strong>${g.count}</strong></div>
-          <div class="muscle-track"><div style="width:${100 * g.count / rows[0][1].count}%"></div></div>
+        ${muscleMap(paths, groups)}
+        ${rows.map(([group, g]) => `<div class="muscle-row">
+          <div class="row-between small"><strong>${group !== 'Nicht zugeordnet' ? `<i style="background:${muscleColor(g.count)}"></i>` : ''}${esc(group)}</strong>
+            <strong>${g.count} ${g.count === 1 ? 'Satz' : 'Sätze'}</strong></div>
           <span class="small muted">${esc([...g.names].join(' · '))}</span></div>`).join('')}
         <p class="small muted">${total ? 'Jeder Satz zählt einmal für den Hauptmuskel. Übungen ohne Zuordnung werden separat gezählt.' : 'In dieser Woche hast du noch keine Sätze gespeichert.'}</p>
       </section>`;
+      const detail = muscles.querySelector('.muscle-detail');
+      const regions = muscles.querySelectorAll('[data-region]');
+      for (const region of regions) {
+        region.onclick = () => {
+          const name = region.dataset.region;
+          const group = groups.get(name);
+          regions.forEach((part) => part.classList.toggle('selected', part.dataset.region === name));
+          detail.textContent = group
+            ? `${name} · ${group.count} ${group.count === 1 ? 'Satz' : 'Sätze'} · ${[...group.names].join(' · ')}`
+            : `${name} · Keine Sätze erfasst`;
+        };
+      }
       muscles.querySelector('[data-prev-week]').onclick = () => showWeek(addDays(start, -7));
       muscles.querySelector('[data-next-week]').onclick = () => showWeek(addDays(start, 7));
     }
