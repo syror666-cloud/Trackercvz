@@ -558,6 +558,7 @@ function migrate(db) {
   // Macros per 100 g/ml for foods and for the foods copied into nutrition plans.
   addColumns(db, 'foods', [['protein', 'REAL'], ['carbs', 'REAL'], ['fat', 'REAL']]);
   addColumns(db, 'meals', [
+    ['recipe', 'TEXT'], ['minutes', 'INTEGER'], ['photo', 'TEXT'],
     ['alternative_to', 'INTEGER REFERENCES meals(id) ON DELETE CASCADE'],
     ['selected_id', 'INTEGER REFERENCES meals(id) ON DELETE SET NULL'],
   ]);

@@ -506,6 +506,18 @@
   // of them (newest first); once dismissed it does not come back on any device.
   const CHANGELOG = [
     {
+      id: '2026-12-studio', date: 'Dezember 2026',
+      client: [
+        ['📈', 'Deine Woche', 'Unter Mehr → Wochenbericht vergleichst du Schlaf und Gewicht, siehst dein Training und kannst deinem Coach nach einer Vorschau Feedback schicken.'],
+        ['🍽️', 'Rezepte im Ernährungsplan', 'Unter Strategie → Ernährungsplan wechselst du direkt zwischen Varianten. Hinterlegte Fotos und Anleitungen findest du bei deiner Mahlzeit.'],
+        ['💪', 'Deine Einheit', 'Beim Abhaken zeigt ein Ring die erledigten Sätze. Im Trainingsplan findest du die aktuelle Wochenbilanz und deine Bestwerte.'],
+      ],
+      coach: [
+        ['🍽️', 'Rezepte pro Variante', 'Unter Klienten → Ernährung → Rezept & Foto ergänzt du pro Mahlzeit ein Bild, die Dauer und die Zubereitung.'],
+        ['📈', 'Wochenvergleich', 'Im Gewichtsverlauf stehen die Wochenmittelwerte. Geteilte Wochenberichte deiner Klienten findest du in den Nachrichten.'],
+      ],
+    },
+    {
       id: '2026-12-muskelkarte', date: 'Dezember 2026',
       client: [
         ['💪', 'Deine Muskelkarte', 'Unter Training → Trainingshistorie siehst du deinen Körper von vorne und hinten. Je dunkler das Orange, desto mehr Sätze hast du diese Woche für die Muskelgruppe gemacht. Tippe auf einen Muskel für die Übungen.'],
@@ -1032,7 +1044,7 @@
         ${missed.length > 1 ? `<p class="muted small" style="margin:0">${missed.length} Updates seit deinem letzten Besuch</p>` : ''}</div>
       <ul class="wn-list">${items.map(([icon, title, text]) => `<li><span class="wn-icon" aria-hidden="true">${icon}</span><div><strong>${esc(title)}</strong><p>${esc(text)}</p></div></li>`).join('')}</ul>
       <div class="wn-actions">
-        ${me.role === 'coach' ? '' : '<button type="button" class="btn-secondary" data-wn-go>Zur Muskelkarte</button>'}
+        ${me.role === 'coach' ? '' : '<button type="button" class="btn-secondary" data-wn-go>Zum Wochenbericht</button>'}
         <button type="button" class="btn-primary" data-wn-ok>Verstanden</button>
       </div>`;
     document.body.appendChild(dlg);
@@ -1044,7 +1056,7 @@
       api('POST', '/api/me/release', { release: RELEASE }).catch(() => {});
       dlg.close();
       dlg.remove();
-      if (go) location.hash = '#/training/history';
+      if (go) location.hash = '#/week';
     };
     dlg.querySelector('[data-wn-ok]').addEventListener('click', () => dismiss(false));
     const go = dlg.querySelector('[data-wn-go]');
@@ -1182,6 +1194,7 @@
     if (location.hash === '#/nutrition') return location.replace('#/strategy/plan');
     if (location.hash === '#/strategy') return renderStrategy();
     if (location.hash === '#/strategy/plan') return renderClientNutrition();
+    if (location.hash === '#/week') return renderWeekly();
     if (location.hash === '#/more') return renderMore();
     if (location.hash === '#/nutrition/diary') return renderFoodDiary();
     if (location.hash === '#/training' || location.hash === '#/training/history') return renderClientTraining(location.hash === '#/training/history');
@@ -1358,7 +1371,7 @@
                <a href="#/account/h2h"${h2h ? ' aria-current="page"' : ''}>Head2Head</a>`
             : `<a href="#/account/fame/fridge"${fameSub ? ' aria-current="page"' : ''}>Test-Kühlschrank</a>`}
         </nav>`;
-    const head = `<div class="page-head"><div>${eyebrow(me.role === 'coach' ? 'Coach' : 'Dein Profil')}<h1>Konto</h1></div></div>${tabs}`;
+    const head = `<div class="page-head"><div>${eyebrow(me.role === 'coach' ? 'Coach' : 'Dein Profil')}<h1>${fameSub ? 'Deine Erfolge' : h2h ? 'Deine Duelle' : 'Mein Profil'}</h1></div></div>${tabs}`;
     if (h2h) {
       setView(`${head}<div id="h2h">${LOADING}</div>`);
       mountH2H(document.getElementById('h2h'), h2h === true ? null : h2h);
@@ -1371,6 +1384,7 @@
     }
     setView(`
       ${head}
+      <div data-profile-counts></div>
       <div class="account-grid">
         <section class="card account-photo">
           <div class="avatar avatar-xl ${me.avatar ? 'has-img' : ''}" data-avatar-preview>${avatarHtml(me)}</div>
@@ -1408,6 +1422,11 @@
     mountPasskeyCard(document.getElementById('passkey-card'));
     const pv = document.getElementById('profile-vitrine');
     if (pv) api('GET', '/api/achievements').then((d) => {
+      const counts = app.querySelector('[data-profile-counts]');
+      if (counts) counts.innerHTML = `<section class="card"><h2>${esc(me.displayName)}</h2>${statStrip([
+        ['Tage in Folge', d.achievements.find(a => a.key === 'streak')?.running || 0],
+        ['Trainingstage', d.achievements.find(a => a.key === 'trainings')?.current || 0], ['Medaillen', d.summary.earned]])}
+        <a class="report-link row-between" href="#/week">Wochenberichte <span>→</span></a></section>`;
       pv.innerHTML = `${FAME_DEFS}<h2 style="margin-bottom:8px">Vitrine</h2>
         ${d.showcase.length ? `<div class="profile-showcase">${d.showcase.map((m) => `<div>${miniMedal(m, 'lg')}<span class="small">${esc(m.title)}</span></div>`).join('')}</div>`
           : '<p class="muted small">Noch leer. Wähle in der Hall of Fame bis zu drei erreichte Medaillen – deine Head2Head-Gegner sehen sie.</p>'}
@@ -2055,6 +2074,8 @@
     const a = Math.max(0, c.me.value || 0);
     const b = Math.max(0, c.them.value || 0);
     const share = a + b > 0 ? (a / (a + b)) * 100 : 50;
+    if (isClub()) return `<div class="duel-bars">${[['Du', c.me.value, a],[c.them.displayName, c.them.value, b]].map(([name,value,score]) =>
+      `<div><div class="row-between"><strong>${esc(name)}</strong><b>${esc(h2hVal(value,m))}</b></div><progress value="${score}" max="${Math.max(a,b,1)}"></progress></div>`).join('')}</div>`;
     return `<div class="h2h-score">
       <div class="h2h-side me ${c.leader === 'me' ? 'lead' : ''}"><span class="h2h-who">Du</span><strong>${esc(h2hVal(c.me.value, m))}</strong></div>
       <div class="h2h-side them ${c.leader === 'them' ? 'lead' : ''}"><span class="h2h-who">${esc(c.them.displayName)}</span><strong>${esc(h2hVal(c.them.value, m))}</strong></div>
@@ -2309,7 +2330,7 @@
 
     setView(`
       ${isClub() ? `<div class="club-head">
-        <p class="club-member"><span><span>Mitglied</span> <b>#${String(me.id).padStart(3, '0')}</b></span>${me.memberSince ? `<span><span>seit</span> ${esc(fmtDate(me.memberSince.slice(0, 10), { month: 'long' }))}</span>` : ''}</p>
+        <p class="club-member">${esc(todayLong())}</p>
         <h1 class="club-hello">${greeting()}, <em>${esc(me.displayName.split(' ')[0])}.</em></h1>
         <p class="muted" id="streak"></p>
       </div>` : `<div class="page-head">
@@ -2317,10 +2338,13 @@
       </div>`}
       ${me.archivedAt ? `<div class="card pause-note" role="status"><span aria-hidden="true">⏸</span><span><strong>Coaching pausiert${me.archiveUntil ? ` bis ${esc(fmtDate(me.archiveUntil, { day: 'numeric', month: 'long' }))}` : ''}</strong><span class="muted small">Erinnerungen sind solange aus. Du kannst weiter eintragen und deinem Coach schreiben.</span></span></div>` : ''}
       <section class="card kcal-card" id="kcal-card" hidden aria-label="Tagesübersicht"></section>
-      <div id="advent-card"></div>
-      <div id="coach-note"></div>
-      <div id="recap-card"></div>
       <div id="workout-resume"></div>
+      <div id="next-session"></div>
+      <div id="coach-note"></div>
+      <a href="#/week" class="card report-link row-between"><strong>Dein Wochenbericht</strong><span>Zum Check-in →</span></a>
+      <div id="advent-card"></div>
+      <div id="recap-card"></div>
+
       <div id="push-prompt"></div>
       <div id="checkin-card"></div>
       <div id="h2h-home"></div>
@@ -2334,6 +2358,7 @@
             <span class="row" style="gap:6px"><span class="badge" id="entry-status"></span>
               <button type="button" class="sheet-close" data-sheet-close aria-label="Schließen">✕</button></span>
           </div>
+          <div class="variant-tabs entry-quick"><button type="button" data-when="-1">Gestern</button><button type="button" data-when="0">Heute</button><button type="button" data-calendar>Kalender</button></div>
           <div class="field"><label for="f-date">Datum</label>
             <input id="f-date" name="date" type="date" required></div>
           <div class="field"><label for="f-weight">Gewicht</label>
@@ -2375,6 +2400,14 @@
     form.date.max = today;
     form.date.min = addDays(today, -31); // the server takes entries for the last 31 days
     form.date.value = today;
+    form.querySelectorAll('[data-when]').forEach(b => b.onclick = () => {
+      form.date.value = addDays(today, Number(b.dataset.when));
+      form.date.dispatchEvent(new Event('change'));
+    });
+    form.querySelector('[data-calendar]').onclick = () => {
+      form.date.focus();
+      try { form.date.showPicker?.(); } catch { /* use the focused date input */ }
+    };
 
     // ---- Phones: the form opens as a sheet from the "Heute" card ----
     const compact = () => matchMedia('(max-width: 720px)').matches;
@@ -2434,6 +2467,7 @@
     }
 
     function fillForm() {
+      form.querySelectorAll('[data-when]').forEach(b => b.setAttribute('aria-pressed', String(addDays(today, Number(b.dataset.when)) === form.date.value)));
       const e = state.entries.find((x) => x.date === form.date.value);
       form.weight.value = e && e.weight !== null ? String(e.weight).replace('.', ',') : '';
       form.steps.value = e && e.steps !== null ? e.steps : '';
@@ -2598,6 +2632,17 @@
     drawToday();
     maybeShowPushPrompt(document.getElementById('push-prompt'));
     mountWorkoutResume(document.getElementById('workout-resume'));
+    const nextSession = document.getElementById('next-session');
+    if (nextSession && !readWorkoutDraft(workoutDraftKey())) {
+      api('GET', '/api/training').then(({plan,recent}) => {
+        if (!plan?.days.length || !nextSession.isConnected) return;
+        const index = plan.days.findIndex(d => d.id === recent[0]?.dayId);
+        const day = plan.days[(index + 1) % plan.days.length];
+        nextSession.innerHTML = `<section class="card"><div class="row-between"><h2>Als Nächstes</h2><span class="badge">Training</span></div>
+          <p class="muted">${esc(day.name)} · ${day.exercises.length} Übungen · ${day.exercises.reduce((n,e) => n + Number(e.sets),0)} Sätze</p>
+          <a class="btn btn-primary btn-block" href="#/training">Training öffnen →</a></section>`;
+      }).catch(() => {});
+    }
     mountRecapCard(document.getElementById('recap-card'));
     mountKcalCard(document.getElementById('kcal-card'), {
       entryKey: () => {
@@ -2772,7 +2817,8 @@
 
   // ---------- shared dashboard ----------
   const RANGES = [
-    ['30', '30 T'],
+    ['7', '7 Tage'],
+    ['28', '4 Wochen'],
     ['90', '90 T'],
     ['365', '1 J'],
     ['all', 'Alle'],
@@ -2816,7 +2862,7 @@
   }
 
   function mountDashboard(root, { entries, goals, history, measurements, onEdit, onDelete, onPrAdd, onPrDelete }) {
-    let rangeKey = '30';
+    let rangeKey = '28';
     let all = entries;
     const open = new Set(['weight']); // expanded metric rows
 
@@ -2971,7 +3017,7 @@
             ${expandable
               ? `<button type="button" class="metric-row" aria-expanded="${isOpen}" aria-controls="md-${m.key}">${head}</button>`
               : `<div class="metric-row static">${head}</div>`}
-            ${expandable ? `<div class="metric-detail" id="md-${m.key}" ${isOpen ? '' : 'hidden'}>${m.legend || ''}<div class="chart-${m.key.startsWith('metric-') ? 'metric' : m.key}" data-chart></div></div>` : ''}
+            ${expandable ? `<div class="metric-detail" id="md-${m.key}" ${isOpen ? '' : 'hidden'}>${m.legend || ''}<div class="chart-${m.key.startsWith('metric-') ? 'metric' : m.key}" data-chart></div>${m.key === 'weight' ? weightReport(all, goals.targetWeight) : ''}</div>` : ''}
           </section>`;
         })
         .join('');
@@ -3510,7 +3556,7 @@
           const d = dayOf(m.createdAt);
           const sep = d !== day ? `<div class="chat-day">${esc(d)}</div>` : '';
           day = d;
-          return `${sep}<div class="msg ${m.mine ? 'mine' : 'theirs'}${m.pending ? ' pending' : ''}">${esc(m.body)}<time>${m.pending ? '⏳ wartet auf Netz' : timeOf(m.createdAt)}</time></div>`;
+          return `${sep}<div class="msg ${m.body.startsWith('Wochenbericht · ') ? 'week-message' : ''} ${m.mine ? 'mine' : 'theirs'}${m.pending ? ' pending' : ''}">${esc(m.body)}<time>${m.pending ? '⏳ wartet auf Netz' : timeOf(m.createdAt)}</time></div>`;
         })
         .join('');
       drawStatus();
@@ -4988,18 +5034,72 @@
     drawClientNutrition(plan, goals);
   }
 
+  function statStrip(pairs, cls = '') {
+    return `<div class="stat-strip ${cls}">${pairs.map(([label, value]) =>
+      `<div><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`).join('')}</div>`;
+  }
+
+  function macroStrip(t, kcal) {
+    const keys = [['protein', 'Eiweiß', 4], ['carbs', 'Kohlenh.', 4], ['fat', 'Fett', 9]];
+    const bars = keys.map(([k, , factor]) => `<i style="flex:${(t[k] || 0) * factor}"></i>`).join('');
+    return `<div class="macro-split" aria-hidden="true">${bars}</div>` + statStrip([
+      ...(kcal == null ? [] : [['Energie', num(kcal) + ' kcal']]),
+      ...keys.map(([k, label]) => [label, t[k] == null ? '–' : gram(t[k]) + ' g']),
+    ], 'recipe-macros');
+  }
+
+  function mealPhoto(meal) {
+    const label = meal.minutes ? `<span>${meal.minutes} Min. · 1 Portion</span>` : '';
+    return meal.hasPhoto ? `<div class="recipe-photo"><img loading="lazy" alt="${esc(meal.name)}" src="/api/nutrition/meals/${meal.id}/photo">${label}</div>`
+      : label ? `<p class="small muted">${label}</p>` : '';
+  }
+
+  async function recipePhoto(file) {
+    if (!file?.size) return undefined;
+    if (file.size > 20000000) throw new Error('Bitte ein Foto unter 20 MB auswählen.');
+    const image = await createImageBitmap(file);
+    const canvas = document.createElement('canvas');
+    const scale = Math.min(1, 960 / Math.max(image.width, image.height));
+    canvas.width = Math.max(1, Math.round(image.width * scale));
+    canvas.height = Math.max(1, Math.round(image.height * scale));
+    canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+    image.close();
+    for (const q of [0.86, 0.72, 0.55, 0.35]) {
+      const url = canvas.toDataURL('image/jpeg', q);
+      if (url.length < 335000) return url;
+    }
+    throw new Error('Bitte ein kleineres Foto auswählen.');
+  }
+
+  function editRecipe(meal, redraw) {
+    openDialog(`<h2>${esc(meal.name)}</h2>
+      ${mealPhoto(meal)}
+      <div class="field"><label>Rezeptfoto<input type="file" name="picture" accept="image/*"></label></div>
+      ${meal.hasPhoto ? '<label class="photo-remove"><input type="checkbox" name="removePhoto"> Foto entfernen</label>' : ''}
+      <div class="field"><label>Dauer in Minuten<input type="number" name="minutes" min="1" max="1440" value="${meal.minutes || ''}"></label></div>
+      <div class="field"><label>Zubereitung für eine Portion<textarea name="recipe" maxlength="3000" rows="5">${esc(meal.recipe || '')}</textarea></label></div>
+      <div class="dialog-actions"><button type="button" class="btn-secondary" data-close>Abbrechen</button>
+        <button type="submit" class="btn-primary">Rezept speichern</button></div>`, async (form) => {
+      const photo = form.elements.removePhoto?.checked ? null : await recipePhoto(form.elements.picture.files[0]);
+      redraw(await api('PUT', `/api/nutrition/meals/${meal.id}/recipe`, {
+        minutes: form.minutes.value || null, recipe: form.recipe.value, photo,
+      }));
+    });
+  }
+
   function drawClientNutrition(plan, goals) {
     const openFor = (pred) => plan.requests.find((r) => r.status === 'open' && pred(r));
     const meals = plan.meals
       .map((m) => {
         const mealReq = openFor((r) => r.type === 'meal' && r.mealId === m.id);
-        return `<section class="card meal">
-          <div class="row-between meal-head"><h2>${esc(m.name)}</h2><span class="muted small">${num(m.kcalTotal)} kcal</span></div>
-          ${m.variants ? `<label class="field">Variante für ${esc(m.variants[0].name)}
-            <select data-variant="${m.id}">${m.variants.map((v) =>
-              `<option value="${v.id}" ${v.id === m.id ? 'selected' : ''}>${esc(v.name)} · ${num(v.kcalTotal)} kcal</option>`).join('')}</select>
-          </label>` : ''}
-          ${hasMacros(m.macros) && m.items.length ? `<p class="meal-macros">${macroInline(m.macros)}</p>` : ''}
+        return `<section class="card meal recipe-card" data-recipe-card="${m.id}">
+          ${m.variants ? `<div class="variant-tabs" role="group" aria-label="Variante wählen">${m.variants.map((v) =>
+            `<button type="button" data-variant="${v.id}" aria-pressed="${v.id === m.id}">${esc(v.name)}</button>`).join('')}</div>` : ''}
+          ${mealPhoto(m)}
+          <div class="row-between meal-head"><h2>${esc(m.name)}</h2>${m.variants ? '<span class="good">✓</span>' : ''}</div>
+          ${macroStrip(m.macros, m.kcalTotal)}
+          <details class="recipe-details" ${m.recipe || m.hasPhoto ? '' : 'open'}>
+            <summary>${m.recipe ? 'Zutaten & Zubereitung' : 'Zutaten & Mengen'}</summary>
           <ul class="meal-items">${m.items
             .map((i) => {
               const req = openFor((r) => r.itemId === i.id);
@@ -5010,6 +5110,8 @@
               </li>`;
             })
             .join('') || '<li class="muted small">Noch keine Lebensmittel.</li>'}</ul>
+          ${m.recipe ? `<h3>Zubereitung</h3><p class="recipe-steps">${esc(m.recipe)}</p>` : ''}
+          </details>
           ${mealReq
             ? '<p class="small"><span class="badge warn">Tausch der ganzen Mahlzeit angefragt</span></p>'
             : `<button type="button" class="btn-secondary btn-sm" data-swap-meal="${m.id}">Ganze Mahlzeit tauschen anfragen</button>`}
@@ -5038,15 +5140,24 @@
     if (!plan.meals.length) mountPlanRequest(document.getElementById('plan-request'));
 
     const refresh = (p) => drawClientNutrition(p, goals);
-    app.querySelectorAll('[data-variant]').forEach((select) => {
-      select.addEventListener('change', async () => {
-        app.querySelectorAll('[data-variant]').forEach((el) => { el.disabled = true; });
+    app.querySelectorAll('[data-variant]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        if (button.getAttribute('aria-pressed') === 'true') return;
+        const id = button.dataset.variant;
+        const top = button.closest('.recipe-card').getBoundingClientRect().top;
+        const buttons = app.querySelectorAll('[data-variant]');
+        buttons.forEach((b) => { b.disabled = true; });
         try {
-          refresh(await api('POST', `/api/nutrition/meals/${select.value}/select`, {}));
+          const updated = await api('POST', `/api/nutrition/meals/${id}/select`, {});
+          if (!button.isConnected) return;
+          refresh(updated);
+          const card = app.querySelector(`[data-recipe-card="${id}"]`);
+          if (card) window.scrollBy(0, card.getBoundingClientRect().top - top);
+          card?.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
         } catch (err) {
-          select.value = select.dataset.variant;
-          app.querySelectorAll('[data-variant]').forEach((el) => { el.disabled = false; });
           toast(err.message, true);
+        } finally {
+          buttons.forEach((b) => { b.disabled = false; });
         }
       });
     });
@@ -5324,7 +5435,7 @@
     const saved = sessionStorage.getItem('diaryDate');
     const date = saved && saved <= todayStr() ? saved : todayStr();
     setView(`
-      <div class="page-head"><div>${eyebrow('Was du isst')}<h1>Ernährungstagebuch</h1></div>
+      <div class="page-head"><div>${eyebrow('Was du isst')}<h1>Dein Tagebuch</h1></div>
         <button type="button" class="btn-primary" data-diary-quick>＋ Essen eintragen</button></div>
       <div id="diary"></div>`);
     mountDiary(document.getElementById('diary'), { date, readOnly: false });
@@ -5740,20 +5851,120 @@
     draw();
   }
 
+  function mondayOf(date) {
+    return addDays(date, -((new Date(date + 'T12:00:00').getDay() + 6) % 7));
+  }
+
+  function weekStats(entries, start) {
+    const days = Array.from({ length: 7 }, (_, i) => entries.find(e => e.date === addDays(start, i)));
+    const mean = key => avg(days.map(e => e?.[key]).filter(Number.isFinite));
+    return { days, weight: mean('weight'), steps: mean('steps'), sleep: mean('sleep') };
+  }
+
+  function trainingStats(training, start) {
+    const days = (training.trainingDays || []).filter(w => w.date >= start && w.date <= addDays(start, 6));
+    const sum = key => days.reduce((total, w) => total + (w[key] || 0), 0);
+    const sessions = sum('sessions');
+    const duration = sum('timed') ? num(sum('minutes')) + ' min' : '–';
+    const target = training.plan?.days.length;
+    return {
+      sessions, duration,
+      html: `<section class="card training-stats"><div class="row-between"><h2>Training</h2>
+        ${target ? `<span class="badge">${sessions} von ${target} im aktuellen Plan</span>` : ''}</div>
+        ${target ? `<progress value="${sessions}" max="${target}" aria-label="Wochenziel Training"></progress>` : ''}
+        ${statStrip([['Einheiten', sessions], ['Sätze', sum('sets')], ['Erfasste Zeit', duration]])}</section>`,
+    };
+  }
+
+  function weightReport(entries, goal) {
+    const now = mondayOf(todayStr());
+    const current = weekStats(entries, now).weight;
+    const previous = weekStats(entries, addDays(now, -7)).weight;
+    const delta = current == null || previous == null ? '–' : signed(current - previous) + ' kg';
+    const weights = entries.filter(e => Number.isFinite(e.weight));
+    const first = weights[0]?.weight;
+    const last = weights.at(-1)?.weight;
+    const progress = goal && last && first !== goal ? Math.max(0, Math.min(1, (last - first) / (goal - first))) : null;
+    return statStrip([['Vorwoche Ø', fmtKg(previous)], ['Diese Woche Ø', fmtKg(current)], ['Differenz', delta]]) +
+      (goal && last ? `<div class="goal-line"><div class="row-between"><strong>Gewichtsziel</strong><strong>${fmtKg(goal)}</strong></div>
+        ${progress == null ? '' : `<progress max="1" value="${progress}" aria-label="Fortschritt zum Gewichtsziel"></progress>`}
+        <span class="small muted">Start ${fmtKg(first)} · Abstand zum Ziel ${fmtKg(Math.abs(last - goal))}</span></div>` : '');
+  }
+
+  async function renderWeekly() {
+    setView(LOADING);
+    const [{ entries }, training] = await Promise.all([api('GET', '/api/entries'), api('GET', '/api/training')]);
+    if (location.hash !== '#/week') return;
+    const current = mondayOf(todayStr());
+    function show(start) {
+      const w = weekStats(entries, start);
+      const prev = weekStats(entries, addDays(start, -7));
+      const workouts = trainingStats(training, start);
+      const label = fmtDate(start, { day:'numeric', month:'short' }) + ' – ' + fmtDate(addDays(start, 6), { day:'numeric', month:'short', year:'numeric' });
+      const peak = Math.max(1, ...w.days.map(e => e?.steps || 0));
+      const steps = w.steps == null ? '–' : num(w.steps);
+      const compare = (name, key, format) => `<p class="row-between"><span>${name}</span><strong>${format(prev[key])} → ${format(w[key])}</strong></p>`;
+      setView(`<div class="weekly stack"><div>${eyebrow('Rückblick')}<h1>Deine Woche</h1></div>
+        <div class="week-switch"><button class="btn-ghost" data-earlier aria-label="Vorige Woche" ${start <= addDays(current,-14) ? 'disabled' : ''}>←</button>
+        <strong>${esc(label)}</strong><button class="btn-ghost" data-later aria-label="Nächste Woche" ${start >= current ? 'disabled' : ''}>→</button></div>
+        <section class="card"><div class="row-between"><h2>Schritte</h2><span class="badge">Ø ${steps} pro Tag</span></div>
+        <div class="steps-week">${w.days.map((e,i) => `<div><small>${e?.steps == null ? '–' : num(e.steps)}</small><i style="height:${100*(e?.steps || 0)/peak}px"></i>${['Mo','Di','Mi','Do','Fr','Sa','So'][i]}</div>`).join('')}</div></section>
+        ${workouts.html}
+        <section class="card"><h2>Vorwoche → diese Woche</h2>${compare('Gewicht Ø','weight',fmtKg)}${compare('Schlaf Ø','sleep',fmtSleep)}
+        <p class="small muted">Durchschnitte beziehen sich auf erfasste Tage.</p></section>
+        <button class="btn-primary" data-feedback-week>Zum Check-in</button></div>`);
+      app.querySelector('[data-earlier]').onclick = () => show(addDays(start, -7));
+      app.querySelector('[data-later]').onclick = () => show(addDays(start, 7));
+      app.querySelector('[data-feedback-week]').onclick = () => {
+        const scale = (key, title, low, high) => `<fieldset class="rating"><legend>${title}</legend>
+          ${[1,2,3,4,5].map(i => `<label><input type="radio" name="${key}" value="${i}"><span>${i}</span></label>`).join('')}
+          <p class="small muted">1 = ${low} · 5 = ${high}</p></fieldset>`;
+        openDialog(`<h2>Wie lief deine Woche?</h2>
+          <div data-questions>${scale('energy','Deine Energie','sehr niedrig','sehr hoch')}${scale('hunger','Dein Hunger','gering','sehr stark')}
+          <label>Was möchtest du deinem Coach sagen?<textarea name="note" maxlength="1000" rows="3"></textarea></label></div>
+          <p class="recipe-steps" data-preview hidden></p>
+          <div class="dialog-actions"><button type="button" class="btn-secondary" data-revise>Abbrechen</button>
+          <button type="submit" class="btn-primary">Zur Vorschau</button></div>`, async f => {
+          const preview = f.querySelector('[data-preview]');
+          if (preview.hidden) {
+            if (!f.energy.value || !f.hunger.value) throw new Error('Bitte Energie und Hunger angeben.');
+            preview.textContent = `Wochenbericht · ${label}\n${workouts.sessions} Trainings · Ø ${steps} Schritte · Ø ${fmtSleep(w.sleep)} Schlaf\nGewicht Ø ${fmtKg(w.weight)}\nEnergie ${f.energy.value}/5 · Hunger ${f.hunger.value}/5\n${f.note.value.trim()}`;
+            f.querySelector('[data-questions]').hidden = true;
+            preview.hidden = false;
+            const back = f.querySelector('[data-revise]');
+            back.textContent = 'Bearbeiten';
+            f.querySelector('[type=submit]').textContent = 'An Coach senden';
+            return false;
+          }
+          await api('POST', '/api/messages', {body: preview.textContent});
+          location.hash = '#/chat';
+        });
+        dialog.querySelector('[data-revise]').onclick = () => {
+          const preview = dialog.querySelector('[data-preview]');
+          if (preview.hidden) return dialog.close();
+          preview.hidden = true;
+          dialog.querySelector('[data-questions]').hidden = false;
+          dialog.querySelector('[data-revise]').textContent = 'Abbrechen';
+          dialog.querySelector('[type=submit]').textContent = 'Zur Vorschau';
+        };
+      };
+    }
+    show(addDays(current,-7));
+  }
+
   function renderMore() {
     const row = (href, icon, label, sub, extra = '') => `<a class="more-row" href="${href}" ${extra}><span class="more-icon" aria-hidden="true">${icon}</span>
       <span class="more-text"><strong>${label}</strong>${sub ? `<span class="muted small">${sub}</span>` : ''}</span>${href === '#/chat' ? '<span class="count" data-unread hidden></span>' : ''}<span class="att-chev" aria-hidden="true">›</span></a>`;
     setView(`
       <div class="page-head"><div>${eyebrow('Alles Weitere')}<h1>Mehr</h1></div></div>
       <div class="card more-list">
+        ${row('#/week', '↗', 'Wochenbericht', 'Rückblick und Check-in für deinen Coach')}
         ${row('#/chat', '💬', 'Nachrichten', 'Chat mit deinem Coach')}
         ${row('#/nutrition/diary', '📒', 'Ernährungstagebuch', 'Was du heute gegessen hast')}
         ${row('#/training/history', '📈', 'Trainingshistorie', 'Deine Gewichte im Verlauf')}
         <button type="button" class="more-row" data-more-recap><span class="more-icon" aria-hidden="true">🎬</span><span class="more-text"><strong>Monatsrückblick</strong><span class="muted small">Dein Monat als Story</span></span><span class="att-chev" aria-hidden="true">›</span></button>
       </div>
-      <div class="card more-list">
 
-      </div>
       <div class="card more-list">
         ${row('#/account/fame', '🏆', 'Hall of Fame', 'Medaillen und Kühlschrank')}
         ${row('#/account/h2h', '⚔️', 'Head2Head', 'Fordere andere heraus')}
@@ -6139,7 +6350,13 @@
           <button type="button" class="icon-btn" data-day="1" aria-label="Nächster Tag" ${isToday ? 'disabled' : ''}>›</button>
         </div>
         <div class="diary-grid">
-          <section class="card diary-summary">
+          ${isClub() ? `<section class="card diary-totals">
+            <div class="row-between"><h2>${num(t.kcal)} kcal</h2><span class="badge">${kcalTarget ? num(Math.abs(left)) + (left >= 0 ? ' kcal frei' : ' kcal drüber') : 'Ohne Ziel'}</span></div>
+            ${kcalTarget ? `<progress value="${ringPct}" max="1" aria-label="Kalorienziel"></progress>` : ''}
+            ${macroStrip(t)}
+            <details><summary>Makroziele</summary>${macroBars(t, tg)}</details>
+            ${!readOnly ? '<a href="#/strategy/plan" class="small">Zum Ernährungsplan →</a>' : ''}
+          </section>` : `<section class="card diary-summary">
             <div class="kcal-ring ${over ? 'over' : ''}" role="img" aria-label="${num(t.kcal)} kcal gegessen${kcalTarget ? ` von ${num(kcalTarget)}` : ''}">
               <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="${R}" class="kr-track"/>
                 <circle cx="60" cy="60" r="${R}" class="kr-fill" stroke-dasharray="${(C * ringPct).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 60 60)"/></svg>
@@ -6150,7 +6367,7 @@
               ${tg.kcalMin && tg.kcalMax ? `<p class="muted small">Ziel ${esc(fmtKcal(tg.kcalMin, tg.kcalMax))}</p>` : ''}
               ${macroBars(t, tg)}
             </div>
-          </section>
+          </section>`}
           <div class="stack diary-meals">${!readOnly && !day.items.length && prevAll.n ? `<button type="button" class="card copy-day" data-copy-day>
             <span aria-hidden="true">↺</span><span><strong>${isToday ? 'Ganzen Tag wie gestern' : 'Ganzen Tag wie am Vortag'}</strong>
             <span class="muted small">${prevAll.n} Lebensmittel · ${num(prevAll.kcal)} kcal übernehmen</span></span></button>` : ''}${meals}</div>
@@ -6320,7 +6537,9 @@
               <button type="button" class="btn-ghost btn-sm danger-text" data-del-meal="${m.id}" aria-label="Mahlzeit löschen">✕</button>
             </div>
           </div>
+          ${mealPhoto(m)}
           <div class="row" style="margin-bottom:10px">
+            <button type="button" class="btn-secondary btn-sm" data-edit-recipe="${m.id}">Rezept & Foto</button>
             ${m.parent ? `<span class="muted small">Alternative zu „${esc(m.parent)}“</span>` :
               `<button type="button" class="btn-secondary btn-sm" data-alternative="${m.id}">+ Alternative hinzufügen</button>`}
             ${m.active ? '<span class="badge">Aktuell ausgewählt</span>' : ''}
@@ -6528,6 +6747,9 @@
           async (f) => redraw(await api('POST', `/api/nutrition/meals?userId=${client.id}`, { name: f.name.value, alternativeTo }))
         );
       });
+    });
+    root.querySelectorAll('[data-edit-recipe]').forEach((button) => {
+      button.onclick = () => editRecipe(editableMeals.find((m) => m.id === Number(button.dataset.editRecipe)), redraw);
     });
     root.querySelectorAll('[data-rename]').forEach((b) =>
       b.addEventListener('click', () => {
@@ -8577,6 +8799,8 @@
         <div class="page-head"><div>${eyebrow(`${p.splitName} · ${p.days.length} ${p.days.length === 1 ? 'Tag' : 'Tage'} pro Woche`)}<${H}>${opts.coach ? 'Trainingsplan' : 'Dein Trainingsplan'}</${HC}>
           <p class="muted">${last ? `Letztes Training: <strong>${esc(last.dayName)}</strong> · ${esc(relDay(last.date))}` : 'Noch kein Training gespeichert.'}${editor ? ` · zuletzt geändert von ${editor}` : ''}</p></div>
           <button type="button" class="btn-secondary" data-edit>Plan bearbeiten</button></div>
+        <div class="tp-tabs"><strong>Plan</strong><a href="${opts.base}/history">Historie</a><button type="button" data-records>Bestwerte</button></div>
+        ${trainingStats(data, mondayOf(todayStr())).html}
         <div class="tp-overview">${p.days.map((d, i) => {
           const done = data.recent.find((w) => w.dayId === d.id);
           const sets = d.exercises.reduce((total, e) => total + Number(e.sets), 0);
@@ -8584,7 +8808,7 @@
             <div class="row-between tp-day-view-head">
               <div><span class="tp-day-num">Tag ${i + 1}</span><h2>${esc(d.name)}</h2>
                 <p class="muted small">${d.exercises.length} ${d.exercises.length === 1 ? 'Übung' : 'Übungen'} · ${sets} ${sets === 1 ? 'Satz' : 'Sätze'}${done ? ` · zuletzt ${esc(relDay(done.date))}` : ''}</p></div>
-              ${d.exercises.length ? `<button type="button" class="btn-primary" data-start="${i}">Training starten</button>` : ''}
+
             </div>
             <ul class="tp-view-list">${d.exercises.map((e) => {
               const l = data.last[exKey(e.name)];
@@ -8592,11 +8816,21 @@
               return `<li><span class="tp-view-name">${esc(e.name)} ${infoBtn(e.name)}</span><span class="tp-view-target">${esc(e.sets)} × ${esc(e.reps || '–')}</span>
                 <span class="tp-view-last">${top ? `<span class="tp-last-label">Zuletzt </span>${fmtSet(top)}` : '<span class="muted">–</span>'}</span></li>`;
             }).join('') || '<li class="muted small">Noch keine Übungen – über „Plan bearbeiten“ hinzufügen.</li>'}</ul>
+              ${d.exercises.length ? `<button type="button" class="btn-primary btn-block" data-start="${i}">Training starten</button>` : ''}
           </section>`;
         }).join('')}</div>
         <a class="btn btn-secondary btn-block history-link" href="${opts.base}/history">
           <span aria-hidden="true">📈</span> Trainingshistorie</a>
         <button type="button" class="btn btn-secondary btn-block recap-link" data-recap><span aria-hidden="true">🎬</span> Monatsrückblick</button>`;
+      root.querySelector('[data-records]').onclick = async () => {
+        try {
+          const { exercises } = await api('GET', '/api/training/history' + query);
+          if (!root.isConnected) return;
+          openDialog(`<h2>Bestwerte</h2><p class="muted small">Schwerster gespeicherter Satz pro Übung</p>
+            ${exercises.map(e => `<p class="row-between"><strong>${esc(e.name)}</strong>${esc(fmtKg(e.best))}</p>`).join('') || '<p>Noch kein Training gespeichert.</p>'}
+            <button type="submit" class="btn-primary btn-block">Schließen</button>`, () => {});
+        } catch (err) { toast(err.message, true); }
+      };
       root.querySelector('[data-recap]').addEventListener('click', async () => {
         try {
           const { months } = await api('GET', `/api/recap/months${query}`);
@@ -8672,6 +8906,9 @@
             <p class="muted wo-intro">${rows.some((r) => r.last) ? `Grau zeigt deine letzten Werte.${rest ? ' Mit ✓ übernehmen.' : ''}` : 'Trag pro Satz Gewicht und Wiederholungen ein. Beim nächsten Mal siehst du diese Werte hier in Grau.'}</p></div>
             <div class="field wo-date"><label for="wo-date">Datum</label><input type="date" id="wo-date" value="${woDate}" max="${todayStr()}"${opts.coach ? '' : ` min="${addDays(todayStr(), -31)}"`}></div></div>
           ${touched ? '<p class="wo-kept small muted" role="status">✓ Deine Eingaben werden auf diesem Gerät zwischengespeichert – auch wenn du die App kurz verlässt.</p>' : ''}
+          ${rest ? `<section class="card workout-progress" aria-live="polite">
+            <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44"/><circle data-arc pathLength="100" cx="50" cy="50" r="44" transform="rotate(-90 50 50)"/>
+            <text x="50" y="56" text-anchor="middle"></text></svg><div>${eyebrow('Fortschritt')}<h2></h2><span class="small muted"></span></div></section>` : ''}
           <div class="wo-list">${rows.map((r, i) => `
             <section class="card wo-ex" data-r="${i}">
               <div class="row-between wo-head"><h2>${esc(r.name)} ${infoBtn(r.name)}</h2><span class="badge">Ziel ${esc(r.target)}</span></div>
@@ -8691,6 +8928,18 @@
             <button type="button" class="btn-secondary" data-back>Abbrechen</button>
             <button type="button" class="btn-primary" data-save>Training speichern</button>
           </div>`;
+        function updateProgress() {
+          const box = root.querySelector('.workout-progress');
+          if (!box) return;
+          const sets = rows.flatMap(r => r.sets);
+          const done = sets.filter(s => s.done).length;
+          const pct = Math.round(done * 100 / Math.max(1,sets.length));
+          box.querySelector('[data-arc]').style.strokeDasharray = pct + ' 100';
+          box.querySelector('text').textContent = pct + ' %';
+          box.querySelector('h2').textContent = done + ' von ' + sets.length + ' Sätzen';
+          box.querySelector('span.small').textContent = pct === 100 ? 'Alle Sätze erledigt' : pct === 50 ? 'Halbzeit erreicht' : 'Noch ' + (sets.length - done) + ' offen';
+        }
+        updateProgress();
         if (rest) rest.paint();
         root.querySelectorAll('[data-r]').forEach((el) => {
           const r = rows[Number(el.dataset.r)];
@@ -8714,6 +8963,7 @@
                 }
               }
             }
+            updateProgress();
             b.setAttribute('aria-pressed', String(set.done));
             b.closest('[data-s]').classList.toggle('is-done', set.done);
             keep();
@@ -9067,6 +9317,7 @@
       ${hofHeader(opts, 'medals', opts.coach ? `Was ${esc(opts.clientName || 'dein Klient')} schon geschafft hat – und was als Nächstes kommt.` : 'Jede Medaille steht für etwas, das du durchgezogen hast. Ausgegraute zeigen, was als Nächstes kommt.')}
       ${own || pins.length ? vitrine() : ''}
       ${freshNames.length ? `<div class="fame-new-banner" role="status">🎉 <strong>Neu freigeschaltet:</strong> ${esc(freshNames.slice(0, 3).join(', '))}${freshNames.length > 3 ? ` und ${freshNames.length - 3} weitere` : ''}</div>` : ''}
+      <section class="card streak-award"><strong>${data.achievements.find(a => a.key === 'streak')?.running || 0}</strong><h2>Tage in Folge</h2></section>
       <section class="card fame-summary">
         <div class="fame-count"><span class="fame-big">${s.earned}</span><span class="muted">von ${s.total} Medaillen</span><span class="fame-tokens"><i class="coin" aria-hidden="true"></i> ${s.tokens} Token verdient</span></div>
         <div class="fame-bar fame-bar-total" aria-hidden="true"><span style="width:${Math.round((s.earned / s.total) * 100)}%"></span></div>

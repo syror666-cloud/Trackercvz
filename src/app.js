@@ -1513,7 +1513,7 @@ function createApp({ db, publicDir, secureCookies = false, trustProxy = false, n
   metrics = metricsModule(deps);
   const achievements = achievementsModule(deps);
   const ai = aiRoutes(deps);
-  const nutrition = nutritionRoutes(deps);
+  const nutrition = nutritionRoutes({ ...deps, parseImage: parseAvatar });
   const google = googleHealth({
     ...deps, appUrl, reconcileFor: (id) => shop.reconcileFor(id),
     ...(googleEnv ? { env: googleEnv } : {}), ...(googleFetch ? { fetchImpl: googleFetch } : {}),

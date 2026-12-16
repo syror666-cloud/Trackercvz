@@ -2,6 +2,7 @@
 (function () {
   'use strict';
 
+  let gradientId = 0;
   const NS = 'http://www.w3.org/2000/svg';
   const DAY = 86400000;
 
@@ -142,7 +143,19 @@
       }
       if (opts.trend && pts.length > 2) {
         const ma = movingAverage(pts, 7);
-        const md = ma.map((p, i) => `${i ? 'L' : 'M'}${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`).join('');
+        // Horizontal tangents prevent overshoot between measured values.
+        const md = ma.map((p, i) => {
+          if (!i) return `M${sx(p.x)},${sy(p.y)}`;
+          const prev = ma[i - 1];
+          const mid = (sx(prev.x) + sx(p.x)) / 2;
+          return `C${mid},${sy(prev.y)} ${mid},${sy(p.y)} ${sx(p.x)},${sy(p.y)}`;
+        }).join('');
+        const id = 'trend-fill-' + (++gradientId);
+        const gradient = el('linearGradient', { id, x1: 0, y1: 0, x2: 0, y2: 1 }, el('defs', {}, svg));
+        for (const [offset, opacity] of [[0, .28], [1, 0]]) {
+          el('stop', { offset, 'stop-color': 'var(--series)', 'stop-opacity': opacity }, gradient);
+        }
+        el('path', { d: md + `V${pad.t + ph}H${sx(ma[0].x)}Z`, fill: `url(#${id})` }, svg);
         el('path', { d: md, class: 'line line-trend' }, svg);
       }
     }

@@ -7,7 +7,7 @@ const kcalOf = (item) => Math.round((item.amount * item.kcal) / 100);
 const sameKcalAmount = (kcal, newKcalPer100) =>
   newKcalPer100 > 0 ? Math.max(5, Math.round(kcal / newKcalPer100 * 100 / 5) * 5) : 100;
 
-function nutritionRoutes({ db, notifier, HttpError, readBody, textField, numberField, requireUser, requireCoach, targetClient }) {
+function nutritionRoutes({ parseImage, db, notifier, HttpError, readBody, textField, numberField, requireUser, requireCoach, targetClient }) {
   const q = {
     searchFoods: db.prepare(
       `SELECT * FROM foods WHERE name LIKE ? ESCAPE '\\' ORDER BY
@@ -20,7 +20,7 @@ function nutritionRoutes({ db, notifier, HttpError, readBody, textField, numberF
     updateFood: db.prepare('UPDATE foods SET name = ?, kcal = ?, unit = ?, category = ?, protein = ?, carbs = ?, fat = ? WHERE id = ?'),
     deleteFood: db.prepare('DELETE FROM foods WHERE id = ?'),
 
-    meals: db.prepare('SELECT * FROM meals WHERE client_id = ? ORDER BY position, id'),
+    meals: db.prepare('SELECT id, name, position, alternative_to, selected_id, recipe, minutes, photo IS NOT NULL AS has_photo FROM meals WHERE client_id = ? ORDER BY position, id'),
     meal: db.prepare('SELECT * FROM meals WHERE id = ?'),
     maxMealPos: db.prepare('SELECT COALESCE(MAX(position), -1) AS p FROM meals WHERE client_id = ?'),
     insertMeal: db.prepare('INSERT INTO meals (client_id, name, position) VALUES (?, ?, ?)'),
@@ -105,7 +105,7 @@ function nutritionRoutes({ db, notifier, HttpError, readBody, textField, numberF
         protein: macroOf(i, 'protein'), carbs: macroOf(i, 'carbs'), fat: macroOf(i, 'fat'),
         per100: { protein: i.protein ?? null, carbs: i.carbs ?? null, fat: i.fat ?? null },
       }));
-      return { id: m.id, name: m.name, items, kcalTotal: items.reduce((a, i) => a + i.kcalTotal, 0), macros: sumMacros(items) };
+      return { id: m.id, name: m.name, recipe: m.recipe, minutes: m.minutes, hasPhoto: !!m.has_photo, items, kcalTotal: items.reduce((a, i) => a + i.kcalTotal, 0), macros: sumMacros(items) };
     }
     const meals = rows.filter((m) => !m.alternative_to).map((root) => {
       const variants = [variant(root), ...rows.filter((m) => m.alternative_to === root.id).map(variant)];
@@ -242,6 +242,34 @@ function nutritionRoutes({ db, notifier, HttpError, readBody, textField, numberF
       db.prepare('UPDATE meals SET selected_id = ? WHERE id = ? AND client_id = ?')
         .run(meal.alternative_to ? meal.id : null, meal.alternative_to || meal.id, u.id);
       return planOf(u.id);
+    }],
+
+    ['GET', /^\/api\/nutrition\/meals\/(\d+)\/photo$/, async (ctx, [, id]) => {
+      const user = requireUser(ctx);
+      const meal = q.meal.get(Number(id));
+      if (!meal?.photo || (user.role !== 'coach' && user.id !== meal.client_id)) throw new HttpError(404, 'Kein Bild');
+      const { type, bytes } = parseImage(meal.photo);
+      ctx.res.writeHead(200, {
+        'Content-Type': type, 'Cache-Control': 'private, no-store',
+        'Content-Security-Policy': "default-src 'none'; sandbox",
+      });
+      ctx.res.end(bytes);
+    }],
+
+    ['PUT', /^\/api\/nutrition\/meals\/(\d+)\/recipe$/, async (ctx, [, id]) => {
+      requireCoach(ctx);
+      const body = await readBody(ctx.req);
+      const meal = ownMeal(ctx, id);
+      const recipe = textField(body.recipe, { name: 'Zubereitung', max: 3000 });
+      const minutes = numberField(body.minutes, { name: 'Minuten', min: 1, max: 1440, integer: true });
+      let photo = body.photo === null ? null : meal.photo;
+      if (body.photo != null) {
+        const { type, bytes } = parseImage(body.photo);
+        photo = 'data:' + type + ';base64,' + bytes.toString('base64');
+      }
+      db.prepare('UPDATE meals SET recipe=?, minutes=?, photo=? WHERE id=?')
+        .run(recipe ?? null, minutes ?? null, photo, meal.id);
+      return planOf(meal.client_id);
     }],
 
     ['PATCH', /^\/api\/nutrition\/meals\/(\d+)$/, async (ctx, [, id]) => {

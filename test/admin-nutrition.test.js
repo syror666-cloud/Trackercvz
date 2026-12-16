@@ -224,6 +224,16 @@ test('meal alternatives count once and persist per client', async (t) => {
     await coach('POST', url + '/' + meal + '/items', { name: 'Test', kcal, protein: kcal / 10, unit: 'g', amount: 100 });
   }
   const read = async () => (await user('GET', '/api/nutrition')).data;
+  const recipeUrl = url + '/' + alt + '/recipe';
+  const details = { recipe: 'Nudeln kochen.', minutes: 12 };
+  assert.equal((await user('PUT', recipeUrl, details)).status, 403);
+  assert.equal((await coach('PUT', recipeUrl, { ...details, photo: 'invalid' })).status, 400);
+  assert.equal((await coach('PUT', recipeUrl, details)).status, 200);
+  const variants = (await read()).meals[0].variants;
+  assert.equal(variants[0].recipe, null);
+  assert.equal(variants[1].recipe, details.recipe);
+  assert.equal(variants[1].minutes, 12);
+  assert.equal((await other.user('GET', url + '/' + alt + '/photo')).status, 404);
   assert.equal((await read()).totalKcal, 200);
   const item = (await read()).meals[0].items[0];
   const swap = (who, body) => who('POST', '/api/nutrition/items/' + item.id + '/swap', body);

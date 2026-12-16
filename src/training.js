@@ -33,6 +33,15 @@ function trainingRoutes({ db, notifier, HttpError, readBody, textField, numberFi
        FROM workout_sets s JOIN workouts w ON w.id = s.workout_id
        WHERE w.client_id = ? ORDER BY w.date, w.id, s.set_no`
     ),
+    trainingDays: db.prepare(
+      `SELECT w.date, COUNT(DISTINCT w.id) AS sessions, COUNT(s.id) AS sets
+       FROM workouts w JOIN workout_sets s ON s.workout_id=w.id
+       WHERE w.client_id=? GROUP BY w.date ORDER BY w.date DESC LIMIT 28`
+    ),
+    trainingTime: db.prepare(
+      `SELECT date, SUM(duration_min) AS minutes, COUNT(duration_min) AS timed FROM workouts
+       WHERE client_id=? GROUP BY date ORDER BY date DESC LIMIT 28`
+    ),
     recentWorkouts: db.prepare(
       `SELECT w.id, w.date, w.day_id, w.day_name, COUNT(s.id) AS sets
        FROM workouts w LEFT JOIN workout_sets s ON s.workout_id = w.id
@@ -84,6 +93,7 @@ function trainingRoutes({ db, notifier, HttpError, readBody, textField, numberFi
 
   function planOf(clientId) {
     const row = q.plan.get(clientId);
+    const timing = new Map(q.trainingTime.all(clientId).map((w) => [w.date, w]));
     const editor = row && row.updated_by ? q.user.get(row.updated_by) : null;
     return {
       plan: row
@@ -99,6 +109,7 @@ function trainingRoutes({ db, notifier, HttpError, readBody, textField, numberFi
       splits: splitInfo(),
       exercises: EXERCISES,
       last: lastValues(clientId),
+      trainingDays: q.trainingDays.all(clientId).map((day) => ({ ...day, ...timing.get(day.date) })),
       recent: q.recentWorkouts.all(clientId).map((w) => ({ id: w.id, date: w.date, dayId: w.day_id, dayName: w.day_name, sets: w.sets })),
     };
   }
