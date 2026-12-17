@@ -6,6 +6,7 @@
  * goal; lighter ones: open requests, a check-in that is due.
  */
 
+const { calorieReview } = require('./calorie-review');
 const DAY = 864e5;
 const addDays = (date, n) => new Date(Date.parse(`${date}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);
 const daysBetween = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / DAY);
@@ -105,6 +106,10 @@ function createAttention(db) {
       add('checkin', 1, 'Noch kein Check-in');
     }
 
+    if (!c.archived_at && !c.deletion_requested_at && g.target_weight && entries.length >= 18) {
+      const review = calorieReview(db, c.id, today);
+      if (review.delta) add('adjust', 2, 'Plateau · ' + (review.delta>0?'+':'') + review.delta + ' kcal prüfen');
+    }
     reasons.sort((a, b) => b.score - a.score);
     const score = Math.round(reasons.reduce((s, r) => s + r.score, 0) * 10) / 10;
     return {

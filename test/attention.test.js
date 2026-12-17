@@ -60,3 +60,33 @@ test('attention: clients ranked by explainable signals', async (t) => {
   const client = await fetch(`${base}/api/attention`);
   assert.equal(client.status, 401);
 });
+
+test('calorie review requires consistent complete weeks and preserves a range', () => {
+  const {calorieReview} = require('../src/calorie-review');
+  const db = openDb(':memory:');
+  const id = createUser(db,{username:'client',displayName:'Client',password:'clientpass123',role:'client'});
+  const review = () => calorieReview(db,id,today());
+  db.prepare('INSERT INTO goals(user_id,target_weight,calories_min,calories_max) VALUES (?,70,2200,2300)').run(id);
+  const add = db.prepare('INSERT INTO entries(user_id,date,weight,calories,steps,training) VALUES (?,?,?,?,8000,0)');
+  for (let n=1;n<=21;n++) add.run(id,ago(n),75,2250);
+  add.run(id,today(),79,120);
+  assert.equal(review().lo,2100);
+  assert.equal(review().hi,2200);
+  assert.equal(review().days,21);
+  assert.ok(require('../src/attention').createAttention(db).list(today(),Date.now()).clients[0].reasons.some(r=>r.key==='adjust'));
+  db.exec('UPDATE goals SET target_weight=80');
+  assert.equal(review().delta,100);
+  db.prepare('UPDATE entries SET steps=2000 WHERE date>=?').run(ago(7));
+  assert.equal(review().delta,undefined);
+  db.exec('UPDATE entries SET steps=8000,calories=1600');
+  assert.equal(review().delta,undefined);
+  db.exec('UPDATE entries SET calories=2250');
+  db.prepare('UPDATE entries SET weight=76 WHERE date>=?').run(ago(7));
+  assert.equal(review().delta,undefined);
+  db.exec('UPDATE entries SET weight=75,calories=NULL,calories_ok=1');
+  assert.equal(review().delta,undefined);
+  db.exec('UPDATE entries SET calories=2250');
+  db.prepare('INSERT INTO goal_history(user_id,target_weight,calories_min,calories_max) VALUES (?,80,2200,2300)').run(id);
+  assert.equal(review().delta,undefined);
+  db.close();
+});

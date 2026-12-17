@@ -23,6 +23,7 @@ const { googleHealth } = require('./google-health');
 const { legalHandler } = require('./legal');
 const { inviteRoutes } = require('./invites');
 const { attentionRoutes } = require('./attention');
+const { calorieReview } = require('./calorie-review');
 const { recapRoutes } = require('./recap');
 const { feedbackRoutes } = require('./feedback');
 const { designVoteRoutes, DESIGN_CHOICES } = require('./design-vote');
@@ -1095,6 +1096,7 @@ function createApp({ db, publicDir, secureCookies = false, trustProxy = false, n
       return {
         client: { id: c.id, displayName: c.display_name, username: c.username, category: c.category },
         measurements: metrics.reviewFor(c, today),
+        calorieReview: calorieReview(db, c.id, today),
         goals: goalsRow(goals),
         comparison: weekComparison(q.allEntries.all(c.id), today, goals),
         highlights: weekHighlights(weekComparison(q.allEntries.all(c.id), today, goals), goals, c.category),

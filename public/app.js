@@ -506,6 +506,17 @@
   // of them (newest first); once dismissed it does not come back on any device.
   const CHANGELOG = [
     {
+      id: '2026-12-focus', date: 'Dezember 2026',
+      client: [
+        ['◉', 'Dein Tag', 'Die Ringe im Dashboard zeigen deinen Stand. Darunter siehst du, was heute noch offen ist.'],
+        ['↗', 'Dein Training', 'Auf der Startseite siehst du deine Einheiten dieser Woche und den nächsten Trainingstag im Plan.'],
+      ],
+      coach: [
+        ['◎', 'Heute im Fokus', 'Auf der Startseite filterst du nach Dringlichkeit, Nachrichten und Kalorien. Die Aktionen führen direkt zum Klienten.'],
+        ['↗', 'Kalorien prüfen', 'Unter Check-in → Plan anpassen siehst du die Auswertung der letzten 21 Tage. Einen Vorschlag kannst du in den Entwurf übernehmen und bearbeiten.'],
+      ],
+    },
+    {
       id: '2026-12-studio', date: 'Dezember 2026',
       client: [
         ['📈', 'Deine Woche', 'Unter Mehr → Wochenbericht vergleichst du Schlaf und Gewicht, siehst dein Training und kannst deinem Coach nach einer Vorschau Feedback schicken.'],
@@ -1044,7 +1055,7 @@
         ${missed.length > 1 ? `<p class="muted small" style="margin:0">${missed.length} Updates seit deinem letzten Besuch</p>` : ''}</div>
       <ul class="wn-list">${items.map(([icon, title, text]) => `<li><span class="wn-icon" aria-hidden="true">${icon}</span><div><strong>${esc(title)}</strong><p>${esc(text)}</p></div></li>`).join('')}</ul>
       <div class="wn-actions">
-        ${me.role === 'coach' ? '' : '<button type="button" class="btn-secondary" data-wn-go>Zum Wochenbericht</button>'}
+        ${me.role === 'coach' ? '' : '<button type="button" class="btn-secondary" data-wn-go>Zum Dashboard</button>'}
         <button type="button" class="btn-primary" data-wn-ok>Verstanden</button>
       </div>`;
     document.body.appendChild(dlg);
@@ -1056,7 +1067,7 @@
       api('POST', '/api/me/release', { release: RELEASE }).catch(() => {});
       dlg.close();
       dlg.remove();
-      if (go) location.hash = '#/week';
+      if (go) location.hash = '#/';
     };
     dlg.querySelector('[data-wn-ok]').addEventListener('click', () => dismiss(false));
     const go = dlg.querySelector('[data-wn-go]');
@@ -2634,11 +2645,12 @@
     mountWorkoutResume(document.getElementById('workout-resume'));
     const nextSession = document.getElementById('next-session');
     if (nextSession && !readWorkoutDraft(workoutDraftKey())) {
-      api('GET', '/api/training').then(({plan,recent}) => {
+      api('GET', '/api/training').then(({plan,recent,trainingDays=[]}) => {
         if (!plan?.days.length || !nextSession.isConnected) return;
         const index = plan.days.findIndex(d => d.id === recent[0]?.dayId);
         const day = plan.days[(index + 1) % plan.days.length];
-        nextSession.innerHTML = `<section class="card"><div class="row-between"><h2>Als Nächstes</h2><span class="badge">Training</span></div>
+        const count = trainingDays.filter(d=>d.date>=mondayOf(todayStr()) && d.date<=todayStr()).reduce((n,d)=>n+d.sessions,0);
+        nextSession.innerHTML = `<section class="card next-up"><div class="row-between"><h2>Als Nächstes</h2><span class="badge">${count}× diese Woche trainiert</span></div>
           <p class="muted">${esc(day.name)} · ${day.exercises.length} Übungen · ${day.exercises.reduce((n,e) => n + Number(e.sets),0)} Sätze</p>
           <a class="btn btn-primary btn-block" href="#/training">Training öffnen →</a></section>`;
       }).catch(() => {});
@@ -3858,7 +3870,7 @@
     }).catch(() => {});
 
     mountInvites(document.getElementById('invites-card'));
-    mountAttention(document.getElementById('attention'));
+    mountAttention(document.getElementById('attention'), clients, queue);
     mountFeedbackCard(document.getElementById('feedback-card'));
     mountAdventCard(document.getElementById('advent-card'));
     app.querySelectorAll('[data-unarchive]').forEach((b) => b.addEventListener('click', (e) => {
@@ -4004,7 +4016,8 @@
   }
 
   /** Who needs the coach most right now – ranked, each with the reasons. */
-  async function mountAttention(root) {
+  let reviewFocus = null;
+  async function mountAttention(root, clients, queue) {
     if (!root) return;
     let data;
     try {
@@ -4013,22 +4026,53 @@
       return;
     }
     const LEVEL = { high: ['Dringend', 'bad'], medium: ['Bald', 'warn'], low: ['Im Blick', ''] };
-    let showAll = false;
+    let showAll = false, filter = 'Alle';
+    const has = (c,key) => c.reasons.some(r=>r.key===key);
+    const open = new Set(queue.isWeekend ? queue.clients.filter(c=>!c.doneThisWeek).map(c=>c.id) : []);
+    const ranked = new Map(data.clients.map(c=>[c.id,c]));
+    for (const client of clients) {
+      const row = ranked.get(client.id) || {...client,level:'low',reasons:[]};
+      const add = (key,text) => {
+        if (!has(row,key)) row.reasons.push({key,text,level:'low'});
+      };
+      if (client.unreadMessages) add('messages',client.unreadMessages+' ungelesen');
+      if (open.has(client.id)) add('checkin','Wochen-Check-in offen');
+      if (client.openSwaps) add('swaps','Tauschwunsch offen');
+      if (client.planRequest) add('plan','Ernährungsplan angefragt');
+      if (row.reasons.length) ranked.set(client.id,row);
+    }
+    data.clients=[...ranked.values()];
+    const groups = {
+      Alle: data.clients, Dringend: data.clients.filter(c=>c.level==='high'),
+      Kalorien: data.clients.filter(c=>has(c,'adjust')),
+      Nachrichten: data.clients.filter(c=>has(c,'messages')),
+      'Check-ins': data.clients.filter(c=>has(c,'checkin') || has(c,'accept')),
+    };
     const draw = () => {
-      const list = showAll ? data.clients : data.clients.slice(0, 5);
-      root.innerHTML = `<section class="attention" aria-label="Braucht Aufmerksamkeit">
-        <div class="row-between todo-head"><h2>Braucht Aufmerksamkeit</h2>
-          <span class="muted small">${data.fine} von ${data.total} im grünen Bereich</span></div>
-        ${data.clients.length ? `<ol class="attention-list">${list.map((c) => `<li class="att-${c.level}">
-            <a href="#/client/${c.id}" class="att-row">
-              <span class="avatar att-av ${c.avatar ? 'has-img' : ''}">${c.avatar ? `<img src="${esc(c.avatar)}" alt="">` : `<span class="h2h-initial">${esc(c.displayName.trim()[0] || '?')}</span>`}</span>
-              <span class="att-main"><span class="att-name">${esc(c.displayName)} <span class="badge ${LEVEL[c.level][1]}">${LEVEL[c.level][0]}</span></span>
-                <span class="att-reasons">${c.reasons.slice(0, 3).map((r) => `<span class="att-reason r-${r.level}">${esc(r.text)}</span>`).join('')}${c.reasons.length > 3 ? `<span class="muted small">+ ${c.reasons.length - 3} weitere</span>` : ''}</span></span>
-              <span class="att-chev" aria-hidden="true">›</span>
-            </a></li>`).join('')}</ol>
-          ${data.clients.length > 5 ? `<button type="button" class="btn-ghost btn-sm" data-att-all>${showAll ? 'Weniger anzeigen' : `Alle ${data.clients.length} anzeigen`}</button>` : ''}`
-          : '<div class="card all-done"><strong>Alle im grünen Bereich.</strong> <span class="muted">Niemand fällt gerade aus dem Rahmen.</span></div>'}
+      const matches = groups[filter];
+      const list = showAll ? matches : matches.slice(0,5);
+      root.innerHTML = `<section class="attention focus-board" aria-label="Braucht Aufmerksamkeit">
+        <div class="row-between"><h2>Heute im Fokus</h2><span class="muted small">${data.clients.length} von ${data.total} mit Hinweisen</span></div>
+        <div class="focus-filter">${Object.entries(groups).map(([label,rows])=>`<button type="button" aria-pressed="${filter===label}" data-group="${label}">${label} · ${rows.length}</button>`).join('')}</div>
+        ${list.length ? `<ol class="attention-list">${list.map(c=>`<li class="att-${c.level}">
+          <a href="#/client/${c.id}" class="att-row">
+            <span class="avatar att-av ${c.avatar?'has-img':''}">${c.avatar?`<img src="${esc(c.avatar)}" alt="">`:`<span class="h2h-initial">${esc(c.displayName.trim()[0]||'?')}</span>`}</span>
+            <span class="att-main"><span class="att-name">${esc(c.displayName)} <span class="badge ${LEVEL[c.level][1]}">${LEVEL[c.level][0]}</span></span>
+            <span class="att-reasons">${c.reasons.map(r=>`<span class="att-reason r-${r.level}">${esc(r.text)}</span>`).join('')}</span></span>
+            <span class="att-chev" aria-hidden="true">›</span></a>
+          ${!has(c,'deletion')?`<div class="focus-links">
+            <a href="#/client/${c.id}/chat">Chat →</a>
+            <a href="#/checkin/${c.id}" ${has(c,'adjust')?'data-review="'+c.id+'"':''}>${has(c,'adjust')?'Kalorien prüfen':'Check-in'} →</a>
+            ${has(c,'swaps')||has(c,'plan')?`<a href="#/client/${c.id}/nutrition">Ernährung →</a>`:''}</div>`:''}</li>`).join('')}</ol>
+          ${matches.length>5?`<button type="button" class="btn-ghost btn-sm" data-att-all>${showAll?'Weniger anzeigen':'Alle '+matches.length+' anzeigen'}</button>`:''}`
+          : '<p class="card all-done">Keine offenen Hinweise in dieser Auswahl.</p>'}
+        <p class="muted small">Nach Dringlichkeit sortiert · Wähle einen Filter für die nächsten Schritte.</p>
       </section>`;
+      root.querySelectorAll('[data-group]').forEach(btn=>btn.onclick=()=>{
+        filter=btn.dataset.group; showAll=false; draw();
+        root.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+      });
+      root.querySelectorAll('[data-review]').forEach(a=>a.onclick=()=>{reviewFocus=Number(a.dataset.review);});
       const more = root.querySelector('[data-att-all]');
       if (more) more.addEventListener('click', () => {
         showAll = !showAll;
@@ -4386,6 +4430,7 @@
     if (current) current.scrollIntoView({ block: 'nearest', inline: 'center' });
 
     const rv = await api('GET', `/api/checkins/review?userId=${selected.id}`);
+    if (!current?.isConnected) return;
     const { comparison: cmp, goals } = rv;
     const cur = cmp.current;
     const prev = cmp.previous;
@@ -4438,6 +4483,18 @@
       : '';
 
     const nextOpen = clients.slice(idx + 1).find((c) => !c.doneThisWeek) || clients.find((c, i) => i !== idx && !c.doneThisWeek);
+    const cr = rv.calorieReview;
+    const reviewHtml = !cr ? '' : `<section class="cal-review">
+      <div class="row-between"><strong>Kalorien prüfen</strong><span class="badge">21 Tage</span></div>
+      ${cr.reason ? `<p class="small">Keine Empfehlung · ${esc(cr.reason)}</p>` : `
+      <p class="cal-shift">${cr.delta>0?'+':''}${cr.delta} kcal <small>pro Tag</small></p>
+      <p>${esc(fmtKcal(goals.caloriesMin,goals.caloriesMax))} → <strong>${esc(fmtKcal(cr.lo,cr.hi))}</strong></p>
+      <div class="cal-grid">${cr.weights.map((w,i)=>`<span>Woche ${i+1}<b>${num(w,2)} kg</b></span>`).join('')}</div>
+      <p class="small">Ø ${num(cr.trend,2)} kg/Woche · Ziel ${fmtKg(goals.targetWeight)}<br>Ø ${num(cr.intake)} kcal an ${cr.days} Tagen · ${cr.adherence} % im Zielbereich (±5 %)<br>Ø ${num(cr.steps)} Schritte · Trainingstage ${cr.training.join(' / ')}</p>
+      <details><summary>Warum dieser Vorschlag?</summary><p class="small">Die drei Wochenmittel bis gestern liegen dicht beieinander. Bei weniger als 0,15 % Fortschritt pro Woche und stabiler Aktivität schlagen wir 100 kcal in Zielrichtung vor. Prüfe Vollständigkeit, Gesundheit und individuelle Bedürfnisse vor dem Senden.</p></details>
+      <div class="focus-links"><button type="button" data-use-kcal>In Entwurf übernehmen</button><button type="button" data-ignore-kcal>Verwerfen</button></div>
+      <p class="small" role="status">Erst nach Versand und Zustimmung wird das Ziel geändert.</p>`}
+    </section>`;
     const kcalRow = `
       <div class="field plan-field" data-plan="calories"><label for="p-kmin">Zielkalorien pro Tag <span class="muted small">aktuell: ${esc(fmtKcal(goals.caloriesMin, goals.caloriesMax))}</span></label>
         <div class="kcal-range">
@@ -4502,6 +4559,7 @@
           <div class="field" style="margin-top:12px"><label for="ci-msg">Nachricht an ${esc(rv.client.displayName)}</label>
             <textarea id="ci-msg" name="message" maxlength="4000" rows="6" placeholder="Wie lief die Woche? Was war gut, was nehmen wir uns vor?"></textarea></div>
           <h3 style="margin:4px 0 8px">Plan anpassen <span class="muted small">(optional)</span></h3>
+          ${reviewHtml}
           ${kcalRow}
           ${fieldRow('stepsGoal', 'Schritte pro Tag', 'Schritte', 'numeric', 'z. B. 10000')}
           ${fieldRow('sleepGoal', 'Schlaf pro Nacht', 'Std.', 'decimal', 'z. B. 7,5')}
@@ -4579,6 +4637,32 @@
         : 'Keine Änderungen am Plan – nur Feedback.';
     };
     form.addEventListener('input', showChanges);
+    const review = form.querySelector('.cal-review');
+    if (reviewFocus===selected.id && review) {
+      reviewFocus=null;
+      review.scrollIntoView({block:'center'});
+    }
+    const use = form.querySelector('[data-use-kcal]');
+    if (use) {
+      const ignore = form.querySelector('[data-ignore-kcal]');
+      let original;
+      use.onclick=()=>{
+        original=[form.caloriesMin.value,form.caloriesMax.value];
+        form.caloriesMin.value=cr.lo;
+        form.caloriesMax.value=cr.lo===cr.hi?'':cr.hi;
+        showChanges();
+        use.hidden=true;
+        ignore.textContent='Rückgängig';
+        review.querySelector('[role=status]').textContent='Im Entwurf. Du kannst die Werte unten bearbeiten.';
+      };
+      ignore.onclick=()=>{
+        if (original) {
+          [form.caloriesMin.value,form.caloriesMax.value]=original;
+          showChanges();
+        }
+        review.hidden=true;
+      };
+    }
     form.querySelector('[data-skip-checkin]').addEventListener('click', async (e) => {
       const btn = e.currentTarget;
       const msg = form.skipMessage.value.trim();
@@ -5545,6 +5629,7 @@
               <div class="pulse-${i}"><span>${label}</span><div><strong>${esc(value)}</strong> <small>${goal ? '/ ' + esc(limit) : 'ohne Ziel'}</small></div></div>`).join('')}
             </div>
           </div>
+          <div class="daily-focus">${st.value==null?'Trage heute deine Schritte ein.':st.goal && st.value<st.goal?'Noch '+num(st.goal-st.value)+' Schritte bis zum Tagesziel.':st.goal?'Schrittziel erreicht. Stark gemacht!':st.sleep==null?'Ergänze deine Schlafdauer.':'Deine Tageswerte im Blick.'}</div>
           <div class="ck-num"><strong>${num(target ? Math.abs(left) : t.kcal)}</strong>
             <span>${target ? (left >= 0 ? 'kcal frei' : 'kcal drüber') : 'kcal gegessen'}</span>
             <a href="#/nutrition/diary">Tagebuch →</a></div>
@@ -7595,7 +7680,7 @@
     return `
     <section class="todo-section" aria-label="Zu erledigen">
       <div class="row-between todo-head"><h2>Zu erledigen</h2>${openTodos.length ? `<span class="muted small">${openTodos.reduce((a, t) => a + t.items.length, 0)} offen</span>` : ''}</div>
-      ${openTodos.length ? `<div class="dash-grid">${openTodos.map((t) => tile(t)).join('')}</div>` : '<div class="card all-done"><strong>Alles erledigt.</strong> <span class="muted">Gerade wartet nichts auf dich.</span></div>'}
+      ${openTodos.length ? `<div class="dash-grid">${openTodos.map((t) => tile(t)).join('')}</div>` : '<div class="card all-done"><strong>Keine weiteren Aufgaben.</strong></div>'}
       <ul class="done-chips">
         ${doneTodos.map((t) => `<li>✓ ${esc(t.short)}</li>`).join('')}
         ${queue.isWeekend ? '' : '<li class="off">Check-ins ab Samstag</li>'}
@@ -8964,6 +9049,7 @@
               }
             }
             updateProgress();
+            if (set.done && !matchMedia('(prefers-reduced-motion: reduce)').matches) navigator.vibrate?.(12);
             b.setAttribute('aria-pressed', String(set.done));
             b.closest('[data-s]').classList.toggle('is-done', set.done);
             keep();
