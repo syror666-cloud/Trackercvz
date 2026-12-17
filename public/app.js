@@ -506,6 +506,11 @@
   // of them (newest first); once dismissed it does not come back on any device.
   const CHANGELOG = [
     {
+      id: '2026-12-rings', date: 'Dezember 2026',
+      client: [['◉', 'Über dem Tagesziel', 'Auf dem Dashboard zeigt ein dunklerer Abschnitt ab 12 Uhr, wie weit du über deinem Ziel liegst. Bei 12.000 von 10.000 Schritten ist ein Fünftel des Rings dunkler.']],
+      coach: [['◉', 'Tagesringe', 'Im Dashboard deiner Klienten zeigt ein dunklerer Abschnitt die Werte über dem Ziel für Schritte, Schlaf und Kalorien.']],
+    },
+    {
       id: '2026-12-focus', date: 'Dezember 2026',
       client: [
         ['◉', 'Dein Tag', 'Die Ringe im Dashboard zeigen deinen Stand. Darunter siehst du, was heute noch offen ist.'],
@@ -5608,15 +5613,22 @@
         // Each ring uses its own goal. Missing values and missing goals stay distinct.
         const st = opts.steps ? opts.steps() : { value: null, goal: null };
         const metrics = [
-          ['Kalorien', t.kcal, target, num(t.kcal), target && (tg.kcalMin && tg.kcalMax ? fmtKcal(tg.kcalMin, tg.kcalMax) : num(target) + ' kcal')],
+          ['Kalorien', t.kcal, tg.kcalMax || target, num(t.kcal), target && (tg.kcalMin && tg.kcalMax ? fmtKcal(tg.kcalMin, tg.kcalMax) : num(target) + ' kcal')],
           ['Schritte', st.value, st.goal, st.value == null ? '–' : num(st.value), st.goal && num(st.goal)],
           ['Schlaf', st.sleep, st.sleepGoal, fmtSleep(st.sleep), st.sleepGoal && fmtSleep(st.sleepGoal)],
         ];
         const ring = ([, value, goal], i) => {
           const radius = 68 - i * 15;
-          const fill = goal && value > 0 ? Math.min(value / goal, 1) : 0;
+          const ratio = goal > 0 && value > 0 ? value / goal : 0;
+          const fill = Math.min(ratio, 1);
+          const extra = Math.min(1, ratio - 1);
           const shape = `cx="80" cy="80" r="${radius}" pathLength="100"`;
-          return `<circle ${shape} class="pulse-track"/>${fill ? `<circle ${shape} class="pulse-${i}" stroke="currentColor" stroke-dasharray="${fill * 100} 100" stroke-linecap="round"/>` : ''}`;
+          const track = `<circle ${shape} class="pulse-track"/>`;
+          if (!fill) return track;
+          const base = `<circle ${shape} class="pulse-${i}" stroke="currentColor" stroke-dasharray="${fill * 100} 100" stroke-linecap="round"/>`;
+          // Flat ends keep the second lap proportional even for a tiny excess.
+          const lap = extra > 0 ? `<circle ${shape} class="pulse-${i} pulse-extra" stroke="currentColor" stroke-dasharray="${extra * 100} 100"/>` : '';
+          return track + base + lap;
         };
         root.innerHTML = `
           <div class="pulse-head"><span>Heute</span><span>${esc(fmtDate(todayStr(), {weekday:'long',day:'numeric', month:'long'}))}</span></div>

@@ -3555,3 +3555,10 @@ progress::-moz-progress-bar { background:var(--fill,currentColor); border-radius
   .design-club :is(.next-up,.focus-board .attention-list,.cal-review,.recipe-photo img,dialog[open],.line-trend) { animation:focusIn .28s ease-out; }
   [data-done-set][aria-pressed=true] { animation:tapDone .25s ease-out; }
 }
+
+.pulse-rings .pulse-extra { filter: brightness(.58); }
+@media (prefers-reduced-motion: no-preference) {
+  .pulse-rings .pulse-extra { animation: ringIn .42s ease-out .85s both; }
+  .pulse-rings .pulse-extra.pulse-1 { animation-delay: .92s; }
+  .pulse-rings .pulse-extra.pulse-2 { animation-delay: .99s; }
+}
