@@ -3580,3 +3580,42 @@ progress::-moz-progress-bar { background:var(--fill,currentColor); border-radius
 @media (max-width: 720px) and (prefers-reduced-motion:no-preference) {
   .nav.has-pill::after { transition:transform 340ms cubic-bezier(.22,.85,.25,1), width 300ms ease; }
 }
+
+/* Microinteractions: feedback stays attached to the control being used. */
+.sheet-close { width:44px; height:44px; flex:none; }
+dialog button[data-close], .fav-toggle { min-height:44px; min-width:44px; }
+dialog[open]::backdrop, html.glass dialog[open]::backdrop, .sheet-backdrop {
+  background:rgba(3,14,25,.62); -webkit-backdrop-filter:blur(4px); backdrop-filter:blur(4px);
+}
+dialog button[aria-busy=true], button.fav-toggle[aria-busy=true] {
+  cursor:progress; opacity:.86; background-image:linear-gradient(110deg, transparent 30%, #ffffff59 50%, transparent 70%);
+  background-size:220% 100%; background-position:50% 0;
+}
+.fav-star { display:inline-grid; vertical-align:middle; font-size:1.35rem; line-height:1; }
+.fav-star span { grid-area:1/1; }
+.fav-star span:last-child { color:var(--sand-ink,currentColor); }
+.fav-toggle[aria-pressed=false] .fav-star span:last-child,
+.fav-toggle[aria-pressed=true] .fav-star span:first-child { opacity:0; filter:blur(3px); }
+.more-awards summary { list-style:none; }
+.more-awards summary::-webkit-details-marker { display:none; }
+.more-awards[open] summary .att-chev { transform:rotate(90deg); }
+.more-awards > a { padding-inline-start:32px; }
+@media (prefers-reduced-motion:no-preference) {
+  @keyframes uxBusy { from { background-position:100% 0; } to { background-position:0 0; } }
+  @keyframes uxPulse { 0%,100% { transform:scale(1); } 45% { transform:scale(1.055); box-shadow:0 0 0 9px #50e3b527; } }
+  @keyframes uxReveal { from { clip-path:inset(0 100% 0 0 round 14px); } to { clip-path:inset(0 round 14px); } }
+  button[aria-busy=true] { animation:uxBusy .75s linear infinite; }
+  .fav-star span { transition:opacity .16s, filter .16s; }
+  .saved-hud.show:not(.repeat-save) .saved-box svg { animation:uxPulse .4s ease-out .24s; border-radius:50%; }
+  .saved-hud.show.repeat-save .saved-box { animation:none; }
+  .design-club .recipe-photo img { animation:uxReveal .32s ease-out; }
+  .more-awards summary .att-chev { transition:transform .19s; }
+  .nav.has-pill.quick-switch::after { transition-duration:.16s; }
+  @supports (interpolate-size:allow-keywords) {
+    :is(.recipe-details,.more-awards)::details-content {
+      interpolate-size:allow-keywords; overflow:clip; block-size:0;
+      transition:block-size .23s ease-out, content-visibility .23s allow-discrete;
+    }
+    :is(.recipe-details,.more-awards)[open]::details-content { block-size:auto; }
+  }
+}

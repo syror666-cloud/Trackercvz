@@ -414,7 +414,10 @@
       e.preventDefault();
       errEl.hidden = true;
       const btn = e.submitter || form.querySelector('[type=submit]');
-      if (btn) btn.disabled = true;
+      if (btn) {
+        btn.disabled = true;
+        btn.setAttribute('aria-busy', 'true');
+      }
       try {
         const keep = await onSubmit(form, e.submitter);
         if (keep !== false) dialog.close();
@@ -422,7 +425,10 @@
         errEl.textContent = err.message;
         errEl.hidden = false;
       } finally {
-        if (btn) btn.disabled = false;
+        if (btn) {
+          btn.disabled = false;
+          btn.removeAttribute('aria-busy');
+        }
       }
     });
     dialog.showModal();
@@ -493,6 +499,7 @@
         <svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="23"/><path d="M15 27.5l7.5 7.5L37.5 19"/></svg>
         <strong>${esc(text)}</strong>${sub ? `<span>${esc(sub)}</span>` : ''}
       </div>`;
+    hud.classList.toggle('repeat-save', hud.classList.contains('show'));
     hud.classList.remove('show');
     void hud.offsetWidth; // restart the animation
     hud.classList.add('show');
@@ -505,6 +512,11 @@
   // EVERY UPDATE: add a new entry at the TOP with a new id. People who missed several updates see all
   // of them (newest first); once dismissed it does not come back on any device.
   const CHANGELOG = [
+    {
+      id: '2026-12-feedback', date: 'Dezember 2026',
+      client: [['✓', 'Schnelleres Feedback', 'Im Tagebuch siehst du sofort, wenn ein Favorit gespeichert wird. Unter Mehr findest du Medaillen und Duelle jetzt zusammen unter Erfolge & Duelle.']],
+      coach: [['✓', 'Einfacher bearbeiten', 'Beim Speichern in Dialogen siehst du den Fortschritt direkt am Button. Der abgedunkelte Hintergrund hilft beim Bearbeiten.']],
+    },
     {
       id: '2026-12-glide', date: 'Dezember 2026',
       client: [['↔', 'Dein aktiver Tab', 'Unten auf dem Handy gleitet die Markierung beim Wechsel zum gewählten Tab. Das Plus öffnet weiterhin die Schnelleingabe.']],
@@ -1223,11 +1235,17 @@
   }
 
   // The navigation survives route changes even though its links are recreated.
+  let lastTabChange = -Infinity;
   function positionNavPill() {
     const active = nav.querySelector('a[aria-current="page"]');
     if (!active || !active.offsetWidth || nav.parentNode !== document.body) {
       nav.classList.remove('has-pill');
       return;
+    }
+    if (nav.style.getPropertyValue('--pill-x') !== active.offsetLeft + 'px') {
+      const now = performance.now();
+      nav.classList.toggle('quick-switch', now - lastTabChange < 850);
+      lastTabChange = now;
     }
     nav.style.setProperty('--pill-x', active.offsetLeft + 'px');
     nav.style.setProperty('--pill-y', active.offsetTop + 'px');
@@ -6071,6 +6089,16 @@
     show(addDays(current,-7));
   }
 
+  function paintFavorite(button, on) {
+    button.setAttribute('aria-pressed', String(on));
+    if (button.querySelector('.fav-star')) {
+      button.lastChild.textContent = on ? ' Favorit' : ' Als Favorit merken';
+      return;
+    }
+    button.innerHTML = '<span class="fav-star" aria-hidden="true"><span>☆</span><span>★</span></span> ' +
+      (on ? 'Favorit' : 'Als Favorit merken');
+  }
+
   function renderMore() {
     const row = (href, icon, label, sub, extra = '') => `<a class="more-row" href="${href}" ${extra}><span class="more-icon" aria-hidden="true">${icon}</span>
       <span class="more-text"><strong>${label}</strong>${sub ? `<span class="muted small">${sub}</span>` : ''}</span>${href === '#/chat' ? '<span class="count" data-unread hidden></span>' : ''}<span class="att-chev" aria-hidden="true">›</span></a>`;
@@ -6084,10 +6112,11 @@
         <button type="button" class="more-row" data-more-recap><span class="more-icon" aria-hidden="true">🎬</span><span class="more-text"><strong>Monatsrückblick</strong><span class="muted small">Dein Monat als Story</span></span><span class="att-chev" aria-hidden="true">›</span></button>
       </div>
 
-      <div class="card more-list">
+      <details class="card more-list more-awards">
+        <summary class="more-row"><span class="more-icon" aria-hidden="true">🏆</span><span class="more-text"><strong>Erfolge &amp; Duelle</strong><span class="muted small">Hall of Fame und Head2Head</span></span><span class="att-chev" aria-hidden="true">›</span></summary>
         ${row('#/account/fame', '🏆', 'Hall of Fame', 'Medaillen und Kühlschrank')}
         ${row('#/account/h2h', '⚔️', 'Head2Head', 'Fordere andere heraus')}
-      </div>
+      </details>
       <div class="card more-list">
         ${row('#/account', '👤', 'Konto & Profil', 'Name, Bild, E-Mail, Passwort')}
         ${row('#/settings', '⚙️', 'Einstellungen', 'Mitteilungen, Google Health, Darstellung, Daten')}
@@ -6326,7 +6355,10 @@
       form.amount.addEventListener('input', upd);
       mealSel.addEventListener('change', upd);
       const favBtn = form.querySelector('[data-fav]');
+      paintFavorite(favBtn, favBtn.getAttribute('aria-pressed') === 'true');
       favBtn.addEventListener('click', async () => {
+        favBtn.disabled = true;
+        favBtn.setAttribute('aria-busy', 'true');
         try {
           const cur = favOf(f);
           if (cur) favs = (await api('DELETE', `/api/foodlog/favorites/${cur.id}`)).favorites;
@@ -6339,10 +6371,12 @@
             haptic('light');
           }
           const on = Boolean(favOf(f));
-          favBtn.setAttribute('aria-pressed', String(on));
-          favBtn.textContent = on ? '★ Favorit' : '☆ Als Favorit merken';
+          paintFavorite(favBtn, on);
         } catch (err) {
           toast(err.message, true);
+        } finally {
+          favBtn.disabled = false;
+          favBtn.removeAttribute('aria-busy');
         }
       });
       form.querySelectorAll('[data-chip]').forEach((b) => b.addEventListener('click', () => {
@@ -6562,11 +6596,13 @@
       const favBtn = dialog.querySelector('[data-fav]');
       const paint = () => {
         const on = Boolean(favOf(i));
-        favBtn.setAttribute('aria-pressed', String(on));
-        favBtn.textContent = on ? '★ Favorit' : '☆ Als Favorit merken';
+        paintFavorite(favBtn, on);
       };
       loadFavs().then(() => favBtn.isConnected && paint());
+      paintFavorite(favBtn, favBtn.getAttribute('aria-pressed') === 'true');
       favBtn.addEventListener('click', async () => {
+        favBtn.disabled = true;
+        favBtn.setAttribute('aria-busy', 'true');
         try {
           const cur = favOf(i);
           setFavs(cur ? (await api('DELETE', `/api/foodlog/favorites/${cur.id}`)).favorites : (await api('POST', '/api/foodlog/favorites', { itemId: i.id })).favorites);
@@ -6574,6 +6610,9 @@
           paint();
         } catch (err) {
           toast(err.message, true);
+        } finally {
+          favBtn.disabled = false;
+          favBtn.removeAttribute('aria-busy');
         }
       });
       dialog.querySelector('[data-del]').addEventListener('click', async () => {
@@ -10689,6 +10728,7 @@
     const CIRC = 2 * Math.PI * 15;
     ring.style.strokeDasharray = `${CIRC}`;
     const THRESHOLD = 72;
+    const reducePull = matchMedia('(prefers-reduced-motion: reduce)');
     const MAX = 120;
     let startY = null;
     let dist = 0;
@@ -10706,7 +10746,7 @@
       ptr.style.opacity = String(Math.min(1, dist / 30));
       ring.style.strokeDashoffset = String(CIRC * (1 - p));
       ptr.classList.toggle('ready', p >= 1);
-      app.style.transform = `translateY(${dist * 0.45}px)`;
+      app.style.transform = reducePull.matches ? '' : `translateY(${dist * 0.45}px)`;
     }
     function settle() {
       ptr.classList.add('settling');
