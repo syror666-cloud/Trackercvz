@@ -506,6 +506,11 @@
   // of them (newest first); once dismissed it does not come back on any device.
   const CHANGELOG = [
     {
+      id: '2026-12-glide', date: 'Dezember 2026',
+      client: [['↔', 'Dein aktiver Tab', 'Unten auf dem Handy gleitet die Markierung beim Wechsel zum gewählten Tab. Das Plus öffnet weiterhin die Schnelleingabe.']],
+      coach: [['↔', 'Dein aktiver Tab', 'In der unteren Navigation auf dem Handy gleitet die Markierung beim Wechsel zum gewählten Bereich.']],
+    },
+    {
       id: '2026-12-rings', date: 'Dezember 2026',
       client: [['◉', 'Über dem Tagesziel', 'Auf dem Dashboard zeigt ein dunklerer Abschnitt ab 12 Uhr, wie weit du über deinem Ziel liegst. Bei 12.000 von 10.000 Schritten ist ein Fünftel des Rings dunkler.']],
       coach: [['◉', 'Tagesringe', 'Im Dashboard deiner Klienten zeigt ein dunklerer Abschnitt die Werte über dem Ziel für Schritte, Schlaf und Kalorien.']],
@@ -1217,6 +1222,22 @@
     return renderClientHome();
   }
 
+  // The navigation survives route changes even though its links are recreated.
+  function positionNavPill() {
+    const active = nav.querySelector('a[aria-current="page"]');
+    if (!active || !active.offsetWidth || nav.parentNode !== document.body) {
+      nav.classList.remove('has-pill');
+      return;
+    }
+    nav.style.setProperty('--pill-x', active.offsetLeft + 'px');
+    nav.style.setProperty('--pill-y', active.offsetTop + 'px');
+    nav.style.setProperty('--pill-width', active.offsetWidth + 'px');
+    nav.style.setProperty('--pill-height', active.offsetHeight + 'px');
+    nav.classList.add('has-pill');
+  }
+  if ('ResizeObserver' in window) new ResizeObserver(positionNavPill).observe(nav);
+  else window.addEventListener('resize', positionNavPill);
+
   function renderNav() {
     // logged in and online: keep what the gym needs on the device (at most every 10 minutes)
     setTimeout(prefetchForOffline, 1500);
@@ -1240,6 +1261,7 @@
     nav.innerHTML = me.role === 'client'
       ? `${links.slice(0, 2).map(link).join('')}<button type="button" class="nav-plus" data-quick-add aria-label="Essen eintragen – suchen oder scannen"><span aria-hidden="true">＋</span></button>${links.slice(2).map(link).join('')}`
       : links.map(link).join('');
+    positionNavPill();
     const plus = nav.querySelector('[data-quick-add]');
     if (plus) plus.addEventListener('click', () => quickAddFood());
   }

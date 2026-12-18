@@ -3562,3 +3562,21 @@ progress::-moz-progress-bar { background:var(--fill,currentColor); border-radius
   .pulse-rings .pulse-extra.pulse-1 { animation-delay: .92s; }
   .pulse-rings .pulse-extra.pulse-2 { animation-delay: .99s; }
 }
+
+/* Keep the moving highlight behind the links and the quick-add button. */
+@media (max-width: 720px) {
+  .nav.has-pill { isolation:isolate; }
+  .nav.has-pill::after {
+    content:""; position:absolute; top:0; left:0; z-index:0; pointer-events:none;
+    width:var(--pill-width); height:var(--pill-height); border-radius:999px;
+    transform:translate3d(var(--pill-x),var(--pill-y),0);
+    background:color-mix(in srgb,var(--accent) 15%,transparent);
+    box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 23%,transparent);
+  }
+  .nav.has-pill > :is(a,button) { position:relative; z-index:1; }
+  html .nav.has-pill a[aria-current="page"],
+  html .nav.has-pill a[aria-current="page"] .nav-icon { background:transparent; box-shadow:none; }
+}
+@media (max-width: 720px) and (prefers-reduced-motion:no-preference) {
+  .nav.has-pill::after { transition:transform 340ms cubic-bezier(.22,.85,.25,1), width 300ms ease; }
+}
